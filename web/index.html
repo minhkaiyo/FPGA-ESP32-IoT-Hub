@@ -3,274 +3,751 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ESP32 FPGA Control Hub</title>
+    <title>ESP32 Unified Control Portal · FPGA &amp; Multi-Kit OTA</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="app-shell">
-      <aside class="sidebar" aria-label="Dieu huong chinh">
-        <div class="brand-block">
-          <div class="brand-mark" aria-hidden="true">EF</div>
-          <div>
-            <h1>ESP32 FPGA Hub</h1>
-            <p>Trung gian dieu khien ESP32 + FPGA</p>
+    <!-- ===================================================================
+         PORTAL LANDING (#hubLanding): Chọn 1 trong 2 Hub làm việc
+         =================================================================== -->
+    <section id="hubLanding" class="hub-landing" aria-label="Chọn cổng điều khiển ESP32">
+      <div class="hub-landing-inner">
+        <header class="hub-hero">
+          <div class="hub-hero-top">
+            <div class="brand-mark hub-logo" aria-hidden="true">E32</div>
+            <div>
+              <p class="eyebrow">ESP32 Unified Gateway Portal</p>
+              <h1>ESP32 Control &amp; Multi-Kit OTA Hub</h1>
+            </div>
           </div>
-        </div>
-
-        <div class="page-switcher" role="navigation" aria-label="Chuyen trang">
-          <a class="page-switch-btn active" href="index.html">ESP32 ↔ FPGA</a>
-          <a class="page-switch-btn" href="ota.html">ESP32 ↔ ESP OTA</a>
-        </div>
-
-        <nav class="nav-list">
-          <a href="#connection" class="nav-item active">Ket noi</a>
-          <a href="#devices" class="nav-item">Thiet bi</a>
-          <a href="#fpga" class="nav-item">FPGA</a>
-          <a href="#io" class="nav-item">I/O</a>
-          <a href="#logic" class="nav-item">Analyzer</a>
-          <a href="#protocol" class="nav-item">Giao thuc</a>
-        </nav>
-
-        <section class="sidebar-status" aria-label="Trang thai he thong">
-          <span class="status-dot" id="statusDot"></span>
-          <div>
-            <strong id="statusText">Demo mode</strong>
-            <span id="statusSubtext">Chua ket noi ESP32</span>
-          </div>
-        </section>
-      </aside>
-
-      <main class="workspace">
-        <header class="topbar">
-          <div>
-            <p class="eyebrow">Dieu khien trung gian</p>
-            <h2>ESP32 gateway cho board FPGA</h2>
-          </div>
-          <div class="top-actions">
-            <button class="icon-button" id="exportConfigBtn" title="Xuat cau hinh" aria-label="Xuat cau hinh">
-              <span aria-hidden="true">↓</span>
-            </button>
-            <button class="icon-button danger" id="panicBtn" title="Dung tat ca ngo ra" aria-label="Dung tat ca ngo ra">
-              <span aria-hidden="true">■</span>
-            </button>
-          </div>
+          <p class="hub-subtitle">
+            Một giao diện duy nhất để điều khiển phần cứng FPGA thời gian thực hoặc biến ESP32 thành cầu nối
+            Wi-Fi / Firebase + UART nạp firmware từ xa cho nhiều dòng vi điều khiển.
+          </p>
         </header>
 
-        <section class="metrics-strip" aria-label="So lieu nhanh">
-          <article class="metric">
-            <span>ESP32</span>
-            <strong id="metricEsp">offline</strong>
+        <div class="hub-card-grid">
+          <article class="hub-card">
+            <div class="hub-card-head">
+              <span class="hub-card-badge">Hub 01 · Hardware Bridge</span>
+              <span class="kit-badge ok">Live Control</span>
+            </div>
+            <h2>ESP32 ↔ FPGA Hub</h2>
+            <p class="hub-card-desc">
+              Điều khiển &amp; giám sát bo mạch FPGA (<strong>DE2i-150</strong>, <strong>DE2-115</strong>,
+              <strong>DE10-Lite</strong>): LED, Switch, Button, 7-Segment, LCD 16x2, VGA và đọc thẻ SD Card
+              qua WebSocket, USB Web Serial, REST hoặc Firebase.
+            </p>
+            <div class="hub-tag-list" aria-label="Giao thức hỗ trợ">
+              <span>WebSocket</span>
+              <span>Web Serial</span>
+              <span>REST API</span>
+              <span>Firebase</span>
+            </div>
+            <button class="primary-button hub-card-btn" type="button" data-hub-target="fpga">
+              Mở ESP32 ↔ FPGA
+            </button>
           </article>
-          <article class="metric">
-            <span>FPGA</span>
-            <strong id="metricFpga">generic</strong>
-          </article>
-          <article class="metric">
-            <span>Latency</span>
-            <strong id="metricLatency">-- ms</strong>
-          </article>
-          <article class="metric">
-            <span>Packet</span>
-            <strong id="metricPackets">0</strong>
-          </article>
-        </section>
 
-        <section id="connection" class="panel-grid two-col">
-          <article class="panel">
+          <article class="hub-card">
+            <div class="hub-card-head">
+              <span class="hub-card-badge">Hub 02 · Multi-Kit Gateway &amp; OTA</span>
+              <span class="kit-badge info">Firebase + UART2</span>
+            </div>
+            <h2>ESP32 ↔ Các Kit Khác</h2>
+            <p class="hub-card-desc">
+              Dùng ESP32 làm cầu nối Wi-Fi / Firebase RTDB + UART TX/RX nạp firmware từ xa và điều khiển cho
+              <strong>ESP8266</strong>, <strong>ESP32 khác</strong>, đồng thời sẵn sàng mở rộng cho
+              <strong>Arduino (Uno/Nano/Mega - STK500)</strong> và <strong>STM32 (AN3155)</strong>.
+            </p>
+            <div class="hub-tag-list" aria-label="Kit mục tiêu">
+              <span>ESP8266</span>
+              <span>ESP32 Target</span>
+              <span>Arduino STK500</span>
+              <span>STM32 AN3155</span>
+            </div>
+            <button class="primary-button hub-card-btn" type="button" data-hub-target="kits">
+              Mở ESP32 ↔ Các Kit Khác
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         HUB 1: ESP32 <-> FPGA (giữ nguyên toàn bộ ID và cấu trúc cho app.js)
+         =================================================================== -->
+    <div id="fpgaShell" hidden>
+      <div class="app-shell">
+        <aside class="sidebar" aria-label="Dieu huong chinh">
+          <div class="brand-block">
+            <div class="brand-mark" aria-hidden="true">EF</div>
+            <div>
+              <h1>ESP32 FPGA Hub</h1>
+              <p>Trung gian dieu khien ESP32 + FPGA</p>
+            </div>
+          </div>
+
+          <div class="page-switcher three-way" role="navigation" aria-label="Chuyen trang">
+            <button class="page-switch-btn" type="button" data-hub-target="home">Trang chủ</button>
+            <button class="page-switch-btn active" type="button" data-hub-target="fpga">ESP32 ↔ FPGA</button>
+            <button class="page-switch-btn" type="button" data-hub-target="kits">ESP32 ↔ Các Kit Khác</button>
+          </div>
+
+          <nav class="nav-list">
+            <a href="#connection" class="nav-item active">Ket noi</a>
+            <a href="#devices" class="nav-item">Thiet bi</a>
+            <a href="#fpga" class="nav-item">FPGA</a>
+            <a href="#io" class="nav-item">I/O</a>
+            <a href="#logic" class="nav-item">Analyzer</a>
+            <a href="#protocol" class="nav-item">Giao thuc</a>
+          </nav>
+
+          <section class="sidebar-status" aria-label="Trang thai he thong">
+            <span class="status-dot" id="statusDot"></span>
+            <div>
+              <strong id="statusText">Demo mode</strong>
+              <span id="statusSubtext">Chua ket noi ESP32</span>
+            </div>
+          </section>
+        </aside>
+
+        <main class="workspace">
+          <header class="topbar">
+            <div>
+              <p class="eyebrow">Dieu khien trung gian</p>
+              <h2>ESP32 gateway cho board FPGA</h2>
+            </div>
+            <div class="top-actions">
+              <button class="icon-button" id="exportConfigBtn" title="Xuat cau hinh" aria-label="Xuat cau hinh">
+                <span aria-hidden="true">↓</span>
+              </button>
+              <button class="icon-button danger" id="panicBtn" title="Dung tat ca ngo ra" aria-label="Dung tat ca ngo ra">
+                <span aria-hidden="true">■</span>
+              </button>
+            </div>
+          </header>
+
+          <section class="metrics-strip" aria-label="So lieu nhanh">
+            <article class="metric">
+              <span>ESP32</span>
+              <strong id="metricEsp">offline</strong>
+            </article>
+            <article class="metric">
+              <span>FPGA</span>
+              <strong id="metricFpga">generic</strong>
+            </article>
+            <article class="metric">
+              <span>Latency</span>
+              <strong id="metricLatency">-- ms</strong>
+            </article>
+            <article class="metric">
+              <span>Packet</span>
+              <strong id="metricPackets">0</strong>
+            </article>
+          </section>
+
+          <section id="connection" class="panel-grid two-col">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Gateway</p>
+                  <h3>Ket noi ESP32</h3>
+                </div>
+                <span class="pill" id="transportPill">demo</span>
+              </div>
+
+              <div class="segmented" role="tablist" aria-label="Kieu ket noi">
+                <button class="segment active" data-mode="websocket" type="button">WebSocket</button>
+                <button class="segment" data-mode="serial" type="button">USB Serial</button>
+                <button class="segment" data-mode="rest" type="button">REST</button>
+                <button class="segment" data-mode="firebase" type="button">Firebase</button>
+              </div>
+
+              <form class="connection-form" id="connectionForm">
+                <details style="margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 8px;">
+                  <summary style="cursor: pointer; font-weight: bold; color: #a1a1aa; user-select: none;">Cài đặt kết nối chi tiết</summary>
+                  <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px;">
+                    <label>
+                      <span>WebSocket URL</span>
+                      <input id="wsUrl" type="url" value="ws://192.168.4.1/ws" autocomplete="off" />
+                    </label>
+                    <label>
+                      <span>REST endpoint</span>
+                      <input id="restUrl" type="url" value="http://192.168.4.1/api/command" autocomplete="off" />
+                    </label>
+                    <label>
+                      <span>Device token</span>
+                      <input id="deviceToken" type="text" value="esp32-fpga-local" autocomplete="off" />
+                    </label>
+                    <div class="firebase-grid">
+                      <label>
+                        <span>Firebase API key</span>
+                        <input id="firebaseApiKey" type="text" value="AIzaSyDdJFdnQTXILXLmI1XHl1leUlprn61CBKo" autocomplete="off" />
+                      </label>
+                      <label>
+                        <span>Firebase auth domain</span>
+                        <input id="firebaseAuthDomain" type="text" value="esp32-5e620.firebaseapp.com" autocomplete="off" />
+                      </label>
+                      <label>
+                        <span>Firebase database URL</span>
+                        <input id="firebaseDatabaseUrl" type="url" value="https://esp32-5e620-default-rtdb.asia-southeast1.firebasedatabase.app" autocomplete="off" />
+                      </label>
+                      <label>
+                        <span>Firebase project ID</span>
+                        <input id="firebaseProjectId" type="text" value="esp32-5e620" autocomplete="off" />
+                      </label>
+                      <label>
+                        <span>Firebase app ID</span>
+                        <input id="firebaseAppId" type="text" value="1:731967187178:web:c4cf84af7a44602a908f93" autocomplete="off" />
+                      </label>
+                      <label>
+                        <span>Firebase base path</span>
+                        <input id="firebaseBasePath" type="text" value="esp32-fpga-hub" autocomplete="off" />
+                      </label>
+                    </div>
+                  </div>
+                </details>
+
+                <div class="button-row">
+                  <button class="primary-button" id="connectBtn" type="submit">Ket noi</button>
+                  <button class="secondary-button" id="disconnectBtn" type="button">Ngat</button>
+                </div>
+              </form>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading" style="border-bottom: none;">
+                <div>
+                  <p class="eyebrow">Board profile</p>
+                  <h3>FPGA dang dieu khien</h3>
+                </div>
+                <select id="boardSelect" aria-label="Chon board FPGA"></select>
+              </div>
+            </article>
+          </section>
+
+          <section id="fpga" class="panel-grid two-col">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Command composer</p>
+                  <h3>Lenh JSON gui ESP32</h3>
+                </div>
+                <button class="secondary-button compact" id="sendCustomBtn" type="button">Gui</button>
+              </div>
+              <textarea id="commandEditor" spellcheck="false"></textarea>
+            </article>
+          </section>
+
+          <section id="io" class="panel-grid four-col">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">GPIO</p>
+                  <h3>LED / Switch / Button</h3>
+                </div>
+              </div>
+              <div class="key-grid" id="keyGrid" style="display: flex; gap: 8px; margin-bottom: 12px;"></div>
+              <div class="led-grid" id="ledGrid"></div>
+              <div class="switch-grid" id="switchGrid"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Display</p>
+                  <h3>7-Segment (HEX0-7)</h3>
+                </div>
+              </div>
+              <div class="hex-grid" style="display: flex; gap: 8px; margin-bottom: 16px;">
+                <input id="hex7" maxlength="1" value="D" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 7" />
+                <input id="hex6" maxlength="1" value="E" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 6" />
+                <input id="hex5" maxlength="1" value="2" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 5" />
+                <input id="hex4" maxlength="1" value="-" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 4" />
+                <input id="hex3" maxlength="1" value="1" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 3" />
+                <input id="hex2" maxlength="1" value="5" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 2" />
+                <input id="hex1" maxlength="1" value="0" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 1" />
+                <input id="hex0" maxlength="1" value=" " style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 0" />
+              </div>
+              <button class="primary-button full" id="hexApplyBtn" type="button">Hien thi 7-seg</button>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Display</p>
+                  <h3>LCD 16x2</h3>
+                </div>
+              </div>
+              <input type="text" id="lcdInput" placeholder="Nhap noi dung LCD (max 32)" style="width: 100%; margin-bottom: 16px; padding: 8px;" />
+              <button class="primary-button full" id="lcdApplyBtn" type="button">Hien thi LCD</button>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Display</p>
+                  <h3>VGA Controller</h3>
+                </div>
+              </div>
+              <select id="vgaPattern" style="width: 100%; margin-bottom: 16px; padding: 8px;">
+                <option value="colorbar">Color Bars</option>
+                <option value="checkerboard">Checkerboard</option>
+                <option value="solid_red">Solid Red</option>
+              </select>
+              <button class="primary-button full" id="vgaApplyBtn" type="button">Doi hinh VGA</button>
+            </article>
+          </section>
+
+          <section id="storage" class="panel-grid two-col" style="margin-top: 24px;">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Storage</p>
+                  <h3>SD Card Explorer</h3>
+                </div>
+                <button class="secondary-button compact" id="sdListBtn" type="button">Quet the SD</button>
+              </div>
+              <div id="sdFileList" style="min-height: 100px; background: rgba(0,0,0,0.2); border-radius: 4px; padding: 12px; font-family: monospace; font-size: 13px; color: #a1a1aa; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 12px;">
+                Vui long quet de xem danh sach file...
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Storage</p>
+                  <h3>Doc file tu SD</h3>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                <input type="text" id="sdFileName" placeholder="VD: data.txt" style="flex: 1; padding: 8px;" />
+                <button class="primary-button" id="sdReadBtn" type="button">Doc file</button>
+              </div>
+              <textarea id="sdContent" spellcheck="false" readonly style="height: 100px; background: rgba(0,0,0,0.3); color: #fff;"></textarea>
+            </article>
+          </section>
+
+          <section id="logic" class="panel">
             <div class="panel-heading">
               <div>
-                <p class="eyebrow">Gateway</p>
-                <h3>Ket noi ESP32</h3>
+                <p class="eyebrow">Log</p>
+                <h3>Nhat ky truyen nhan</h3>
               </div>
-              <span class="pill" id="transportPill">demo</span>
+              <button class="icon-button" id="clearLogBtn" title="Xoa log" aria-label="Xoa log">×</button>
+            </div>
+            <pre class="log-view" id="logView" aria-live="polite"></pre>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- ===================================================================
+         HUB 2: ESP32 <-> CÁC KIT KHÁC (Multi-Kit Gateway & OTA)
+         =================================================================== -->
+    <div id="kitsShell" hidden>
+      <div class="app-shell">
+        <aside class="sidebar" aria-label="Điều hướng Multi-Kit OTA">
+          <div class="brand-block">
+            <div class="brand-mark" aria-hidden="true">MK</div>
+            <div>
+              <h1>ESP32 Multi-Kit</h1>
+              <p>Gateway &amp; OTA nhiều dòng Kit</p>
+            </div>
+          </div>
+
+          <div class="page-switcher three-way" role="navigation" aria-label="Chuyển Hub">
+            <button class="page-switch-btn" type="button" data-hub-target="home">Trang chủ</button>
+            <button class="page-switch-btn" type="button" data-hub-target="fpga">ESP32 ↔ FPGA</button>
+            <button class="page-switch-btn active" type="button" data-hub-target="kits">ESP32 ↔ Các Kit Khác</button>
+          </div>
+
+          <nav class="nav-list" id="kitsNavList">
+            <a href="#kits-connect" class="nav-item active">Kết nối Firebase</a>
+            <a href="#kits-status" class="nav-item">Trạng thái &amp; Tiến độ</a>
+            <a href="#kits-flash" class="nav-item">Chọn Kit &amp; Nạp OTA</a>
+            <a href="#kits-wiring" class="nav-item">Nhật ký &amp; Sơ đồ dây</a>
+          </nav>
+
+          <section class="sidebar-status" aria-label="Trạng thái kết nối Firebase">
+            <span class="status-dot offline" id="kitsStatusDot"></span>
+            <div>
+              <strong id="kitsStatusText">Chưa theo dõi</strong>
+              <span id="kitsStatusSubtext">Device: esp32-hub-01</span>
+            </div>
+          </section>
+        </aside>
+
+        <main class="workspace">
+          <header class="topbar">
+            <div>
+              <p class="eyebrow">Firebase RTDB &amp; UART2 Remote Programmer</p>
+              <h2>ESP32 ↔ Các Kit Khác (Multi-Kit Gateway &amp; OTA)</h2>
+            </div>
+            <div class="top-actions">
+              <button class="secondary-button" id="kitsScanDevicesBtn" type="button">
+                Quét thiết bị trên Firebase
+              </button>
+              <button class="primary-button" id="kitsRefreshStatusBtn" type="button">
+                Làm mới trạng thái
+              </button>
+            </div>
+          </header>
+
+          <!-- Section 1: Kết nối Firebase Realtime Database -->
+          <section id="kits-connect" class="panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Section 1 · Firebase RTDB</p>
+                <h3>Kết nối Firebase Realtime Database</h3>
+              </div>
+              <span class="pill" id="kitsPollingPill">Chưa kết nối</span>
             </div>
 
-            <div class="segmented" role="tablist" aria-label="Kieu ket noi">
-              <button class="segment active" data-mode="websocket" type="button">WebSocket</button>
-              <button class="segment" data-mode="serial" type="button">USB Serial</button>
-              <button class="segment" data-mode="rest" type="button">REST</button>
-              <button class="segment" data-mode="firebase" type="button">Firebase</button>
-            </div>
+            <form id="kitsFirebaseForm">
+              <div class="ota-form-grid">
+                <label>
+                  <span>Firebase RTDB URL</span>
+                  <input
+                    id="kitsRtdbUrl"
+                    type="url"
+                    value="https://esp32-5e620-default-rtdb.asia-southeast1.firebasedatabase.app"
+                    placeholder="https://your-project-default-rtdb.firebaseio.com"
+                    required
+                    autocomplete="off"
+                  />
+                </label>
 
-            <form class="connection-form" id="connectionForm">
-              <details style="margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 8px;">
-                <summary style="cursor: pointer; font-weight: bold; color: #a1a1aa; user-select: none;">Cài đặt kết nối chi tiết</summary>
-                <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px;">
-                  <label>
-                    <span>WebSocket URL</span>
-                    <input id="wsUrl" type="url" value="ws://192.168.4.1/ws" autocomplete="off" />
-                  </label>
-                  <label>
-                    <span>REST endpoint</span>
-                    <input id="restUrl" type="url" value="http://192.168.4.1/api/command" autocomplete="off" />
-                  </label>
-                  <label>
-                    <span>Device token</span>
-                    <input id="deviceToken" type="text" value="esp32-fpga-local" autocomplete="off" />
-                  </label>
-                  <div class="firebase-grid">
-                    <label>
-                      <span>Firebase API key</span>
-                      <input id="firebaseApiKey" type="text" value="AIzaSyDdJFdnQTXILXLmI1XHl1leUlprn61CBKo" autocomplete="off" />
-                    </label>
-                    <label>
-                      <span>Firebase auth domain</span>
-                      <input id="firebaseAuthDomain" type="text" value="esp32-5e620.firebaseapp.com" autocomplete="off" />
-                    </label>
-                    <label>
-                      <span>Firebase database URL</span>
-                      <input id="firebaseDatabaseUrl" type="url" value="https://esp32-5e620-default-rtdb.asia-southeast1.firebasedatabase.app" autocomplete="off" />
-                    </label>
-                    <label>
-                      <span>Firebase project ID</span>
-                      <input id="firebaseProjectId" type="text" value="esp32-5e620" autocomplete="off" />
-                    </label>
-                    <label>
-                      <span>Firebase app ID</span>
-                      <input id="firebaseAppId" type="text" value="1:731967187178:web:c4cf84af7a44602a908f93" autocomplete="off" />
-                    </label>
-                    <label>
-                      <span>Firebase base path</span>
-                      <input id="firebaseBasePath" type="text" value="esp32-fpga-hub" autocomplete="off" />
-                    </label>
-                  </div>
-                </div>
-              </details>
+                <label>
+                  <span>Base Path</span>
+                  <input
+                    id="kitsBasePath"
+                    type="text"
+                    value="ota_hub"
+                    placeholder="ota_hub"
+                    required
+                    autocomplete="off"
+                  />
+                </label>
+
+                <label>
+                  <span>Device ID (ESP32 Master)</span>
+                  <input
+                    id="kitsDeviceId"
+                    type="text"
+                    value="esp32-hub-01"
+                    placeholder="esp32-hub-01"
+                    required
+                    autocomplete="off"
+                  />
+                </label>
+
+                <label>
+                  <span>Auth Token (tùy chọn)</span>
+                  <input
+                    id="kitsAuthToken"
+                    type="password"
+                    placeholder="Để trống nếu RTDB rules public hoặc chỉ test"
+                    autocomplete="off"
+                  />
+                </label>
+              </div>
 
               <div class="button-row">
-                <button class="primary-button" id="connectBtn" type="submit">Ket noi</button>
-                <button class="secondary-button" id="disconnectBtn" type="button">Ngat</button>
+                <button class="primary-button" id="kitsConnectBtn" type="submit">
+                  Kết nối &amp; Theo dõi Realtime
+                </button>
+                <button class="secondary-button" id="kitsStopPollingBtn" type="button">
+                  Tạm dừng theo dõi
+                </button>
               </div>
             </form>
-          </article>
 
-          <article class="panel">
-            <div class="panel-heading" style="border-bottom: none;">
-              <div>
-                <p class="eyebrow">Board profile</p>
-                <h3>FPGA dang dieu khien</h3>
+            <div class="ota-subbox" style="margin-top: 16px; margin-bottom: 0;">
+              <div class="ota-progress-meta" style="margin-bottom: 4px;">
+                <p class="ota-subbox-title" style="margin: 0;">Thiết bị phát hiện trên Firebase</p>
+                <button class="secondary-button compact" id="kitsScanDevicesInlineBtn" type="button">
+                  Quét lại (/shallow=true)
+                </button>
               </div>
-              <select id="boardSelect" aria-label="Chon board FPGA"></select>
+              <div class="device-chip-list" id="kitsDeviceChipList">
+                <span class="device-chip-empty">Bấm "Quét thiết bị trên Firebase" để liệt kê các bộ ESP32 Master.</span>
+              </div>
             </div>
-          </article>
-        </section>
 
+            <div class="ota-alert hidden" id="kitsConnectAlert" role="status"></div>
+          </section>
 
-        <section id="fpga" class="panel-grid two-col">
-          <article class="panel">
+          <!-- Section 2: Trạng thái trực tiếp & Tiến độ nạp -->
+          <section id="kits-status">
+            <section class="metrics-strip" aria-label="Thông số thiết bị trực tiếp">
+              <article class="metric">
+                <span>Trạng thái</span>
+                <strong id="kitsMetricState">Offline · idle</strong>
+              </article>
+              <article class="metric">
+                <span>ESP32 Master FW</span>
+                <strong id="kitsMetricMasterFw">--</strong>
+              </article>
+              <article class="metric">
+                <span>Target FW &amp; Chip</span>
+                <strong id="kitsMetricTargetFw">--</strong>
+              </article>
+              <article class="metric">
+                <span>Local IP &amp; RSSI / Heap</span>
+                <strong id="kitsMetricNet">--</strong>
+                <a
+                  id="kitsLocalIpLink"
+                  class="ota-link-inline"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  hidden
+                >
+                  Mở giao diện cục bộ ↗
+                </a>
+              </article>
+            </section>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Section 2 · Realtime Progress</p>
+                  <h3>Tiến độ nạp Firmware</h3>
+                </div>
+                <span class="pill" id="kitsLastUpdatePill">Chưa có dữ liệu</span>
+              </div>
+
+              <div class="ota-progress-meta">
+                <strong id="kitsProgressPercentText">0%</strong>
+                <span id="kitsProgressCmdText" style="color: var(--muted); font-size: 0.82rem;">cmd_id: --</span>
+              </div>
+              <div
+                class="ota-progress-wrap"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                id="kitsProgressTrack"
+              >
+                <div class="ota-progress-bar" id="kitsProgressBar"></div>
+              </div>
+              <p class="ota-progress-msg" id="kitsProgressMessage">
+                Đang chờ bản tin status từ ESP32 Master trên Firebase...
+              </p>
+            </article>
+          </section>
+
+          <!-- Section 3: Chọn Kit Target & Nạp Firmware qua Firebase -->
+          <section id="kits-flash" class="panel">
             <div class="panel-heading">
               <div>
-                <p class="eyebrow">Command composer</p>
-                <h3>Lenh JSON gui ESP32</h3>
+                <p class="eyebrow">Section 3 · Multi-Kit Target &amp; Remote OTA</p>
+                <h3>Chọn Kit Target &amp; Nạp Firmware qua Firebase</h3>
               </div>
-              <button class="secondary-button compact" id="sendCustomBtn" type="button">Gui</button>
+              <span class="pill" id="kitsTargetActionPill">action: flash_esp8266</span>
             </div>
-            <textarea id="commandEditor" spellcheck="false"></textarea>
-          </article>
-        </section>
 
-        <section id="io" class="panel-grid four-col">
-          <article class="panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">GPIO</p>
-                <h3>LED / Switch / Button</h3>
+            <div class="kit-segmented" role="tablist" aria-label="Chọn Kit mục tiêu">
+              <button
+                class="kit-segment active"
+                data-kit="esp8266"
+                data-action="flash_esp8266"
+                data-offset="0x00000"
+                type="button"
+              >
+                <span class="kit-segment-head">
+                  <strong>ESP8266</strong>
+                  <span class="kit-badge ok">Hoạt động</span>
+                </span>
+                <span class="kit-segment-sub">UART2 · Offset 0x00000</span>
+              </button>
+
+              <button
+                class="kit-segment"
+                data-kit="esp32"
+                data-action="flash_esp32"
+                data-offset="0x10000"
+                type="button"
+              >
+                <span class="kit-segment-head">
+                  <strong>ESP32 khác</strong>
+                  <span class="kit-badge ok">Hoạt động</span>
+                </span>
+                <span class="kit-segment-sub">UART2 · 0x10000 / 0x00000</span>
+              </button>
+
+              <button
+                class="kit-segment"
+                data-kit="arduino_avr"
+                data-action="flash_arduino_avr"
+                data-offset="0x00000"
+                type="button"
+              >
+                <span class="kit-segment-head">
+                  <strong>Arduino AVR</strong>
+                  <span class="kit-badge ext">Mở rộng STK500</span>
+                </span>
+                <span class="kit-segment-sub">Uno / Nano / Mega (.hex)</span>
+              </button>
+
+              <button
+                class="kit-segment"
+                data-kit="stm32"
+                data-action="flash_stm32"
+                data-offset="0x08000000"
+                type="button"
+              >
+                <span class="kit-segment-head">
+                  <strong>STM32 (AN3155)</strong>
+                  <span class="kit-badge ext">Mở rộng</span>
+                </span>
+                <span class="kit-segment-sub">BOOT0 + NRST + TX/RX</span>
+              </button>
+
+              <button
+                class="kit-segment"
+                data-kit="self"
+                data-action="flash_self"
+                data-offset=""
+                type="button"
+              >
+                <span class="kit-segment-head">
+                  <strong>ESP32 Master</strong>
+                  <span class="kit-badge ok">Self-OTA</span>
+                </span>
+                <span class="kit-segment-sub">Tự cập nhật + Auto-Rollback</span>
+              </button>
+            </div>
+
+            <!-- GitHub Releases auto-fetch -->
+            <div class="ota-subbox">
+              <p class="ota-subbox-title">Lấy file firmware (.bin / .hex) tự động từ GitHub Releases</p>
+              <div class="ota-form-grid" style="margin-bottom: 0;">
+                <label>
+                  <span>GitHub Repository (owner/repo)</span>
+                  <div class="ota-inline-row">
+                    <input
+                      id="kitsGithubRepo"
+                      type="text"
+                      value="minhkaiyo/esp-ota-firmware"
+                      placeholder="minhkaiyo/esp-ota-firmware"
+                      autocomplete="off"
+                    />
+                    <button class="secondary-button" id="kitsFetchReleasesBtn" type="button">
+                      Tải Releases
+                    </button>
+                  </div>
+                </label>
+
+                <label>
+                  <span>Chọn file firmware từ Release</span>
+                  <select id="kitsReleaseAssetSelect">
+                    <option value="">-- Bấm "Tải Releases" để lấy danh sách .bin / .hex --</option>
+                  </select>
+                </label>
               </div>
             </div>
-            <div class="key-grid" id="keyGrid" style="display: flex; gap: 8px; margin-bottom: 12px;"></div>
-            <div class="led-grid" id="ledGrid"></div>
-            <div class="switch-grid" id="switchGrid"></div>
-          </article>
 
-          <article class="panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Display</p>
-                <h3>7-Segment (HEX0-7)</h3>
+            <div class="ota-form-grid">
+              <label style="grid-column: 1 / -1;">
+                <span>Firmware HTTPS URL (.bin / .hex)</span>
+                <input
+                  id="kitsFirmwareUrl"
+                  type="url"
+                  placeholder="https://github.com/.../firmware.bin"
+                  autocomplete="off"
+                />
+              </label>
+
+              <label>
+                <span>Phiên bản (Version)</span>
+                <input
+                  id="kitsFirmwareVersion"
+                  type="text"
+                  placeholder="v1.0.0"
+                  autocomplete="off"
+                />
+              </label>
+
+              <label>
+                <span>Flash Offset (hex)</span>
+                <input
+                  id="kitsFlashAddress"
+                  type="text"
+                  value="0x00000"
+                  placeholder="0x00000"
+                  autocomplete="off"
+                />
+                <div class="ota-offset-chips">
+                  <span style="font-size: 0.76rem; color: var(--muted);">Chọn nhanh:</span>
+                  <button class="ota-chip-btn" type="button" data-kits-offset="0x00000">0x00000 (ESP8266 / AVR)</button>
+                  <button class="ota-chip-btn" type="button" data-kits-offset="0x10000">0x10000 (ESP32 App)</button>
+                  <button class="ota-chip-btn" type="button" data-kits-offset="0x08000000">0x08000000 (STM32)</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="button-row">
+              <button class="primary-button" id="kitsSendFlashBtn" type="button">
+                Gửi lệnh Nạp qua Firebase
+              </button>
+              <button class="secondary-button" id="kitsResetTargetBtn" type="button">
+                Reset Target (UART2)
+              </button>
+              <button class="secondary-button" id="kitsCheckGithubBtn" type="button">
+                Ép check GitHub Manifest
+              </button>
+            </div>
+
+            <div class="ota-alert hidden" id="kitsFlashAlert" role="status"></div>
+          </section>
+
+          <!-- Section 4: Nhật ký hoạt động & Sơ đồ nối dây theo Kit đang chọn -->
+          <section id="kits-wiring" class="panel-grid two-col">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Section 4 · Activity Log</p>
+                  <h3>Nhật ký hoạt động</h3>
+                </div>
+                <button class="secondary-button compact" id="kitsClearLogBtn" type="button">Xóa log</button>
               </div>
-            </div>
-            <div class="hex-grid" style="display: flex; gap: 8px; margin-bottom: 16px;">
-              <input id="hex7" maxlength="1" value="D" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 7" />
-              <input id="hex6" maxlength="1" value="E" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 6" />
-              <input id="hex5" maxlength="1" value="2" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 5" />
-              <input id="hex4" maxlength="1" value="-" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 4" />
-              <input id="hex3" maxlength="1" value="1" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 3" />
-              <input id="hex2" maxlength="1" value="5" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 2" />
-              <input id="hex1" maxlength="1" value="0" style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 1" />
-              <input id="hex0" maxlength="1" value=" " style="width: 32px; text-align: center; padding: 4px;" aria-label="HEX 0" />
-            </div>
-            <button class="primary-button full" id="hexApplyBtn" type="button">Hien thi 7-seg</button>
-          </article>
+              <pre class="log-console" id="kitsLogConsole" aria-live="polite"></pre>
+            </article>
 
-          <article class="panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Display</p>
-                <h3>LCD 16x2</h3>
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Hardware Pinout · UART2</p>
+                  <h3 id="kitsWiringTitle">Sơ đồ nối dây: ESP32 Master ↔ ESP8266</h3>
+                </div>
+                <span class="kit-badge ok" id="kitsWiringKitBadge">Hoạt động</span>
               </div>
-            </div>
-            <input type="text" id="lcdInput" placeholder="Nhap noi dung LCD (max 32)" style="width: 100%; margin-bottom: 16px; padding: 8px;" />
-            <button class="primary-button full" id="lcdApplyBtn" type="button">Hien thi LCD</button>
-          </article>
 
-          <article class="panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Display</p>
-                <h3>VGA Controller</h3>
+              <div class="wiring-group">
+                <table class="wiring-table">
+                  <thead>
+                    <tr>
+                      <th>ESP32 Master</th>
+                      <th>Chiều</th>
+                      <th id="kitsWiringTargetCol">ESP8266 Target</th>
+                      <th>Chức năng</th>
+                    </tr>
+                  </thead>
+                  <tbody id="kitsWiringBody"></tbody>
+                </table>
+
+                <div class="kit-wiring-note" id="kitsWiringNote"></div>
               </div>
-            </div>
-            <select id="vgaPattern" style="width: 100%; margin-bottom: 16px; padding: 8px;">
-              <option value="colorbar">Color Bars</option>
-              <option value="checkerboard">Checkerboard</option>
-              <option value="solid_red">Solid Red</option>
-            </select>
-            <button class="primary-button full" id="vgaApplyBtn" type="button">Doi hinh VGA</button>
-          </article>
-        </section>
-
-        <section id="storage" class="panel-grid two-col" style="margin-top: 24px;">
-          <article class="panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Storage</p>
-                <h3>SD Card Explorer</h3>
-              </div>
-              <button class="secondary-button compact" id="sdListBtn" type="button">Quet the SD</button>
-            </div>
-            <div id="sdFileList" style="min-height: 100px; background: rgba(0,0,0,0.2); border-radius: 4px; padding: 12px; font-family: monospace; font-size: 13px; color: #a1a1aa; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 12px;">
-              Vui long quet de xem danh sach file...
-            </div>
-          </article>
-
-          <article class="panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Storage</p>
-                <h3>Doc file tu SD</h3>
-              </div>
-            </div>
-            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-              <input type="text" id="sdFileName" placeholder="VD: data.txt" style="flex: 1; padding: 8px;" />
-              <button class="primary-button" id="sdReadBtn" type="button">Doc file</button>
-            </div>
-            <textarea id="sdContent" spellcheck="false" readonly style="height: 100px; background: rgba(0,0,0,0.3); color: #fff;"></textarea>
-          </article>
-        </section>
-
-        <section id="logic" class="panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Log</p>
-              <h3>Nhat ky truyen nhan</h3>
-            </div>
-            <button class="icon-button" id="clearLogBtn" title="Xoa log" aria-label="Xoa log">×</button>
-          </div>
-          <pre class="log-view" id="logView" aria-live="polite"></pre>
-        </section>
-      </main>
+            </article>
+          </section>
+        </main>
+      </div>
     </div>
 
     <script src="app.js" defer></script>
+    <script src="ota.js" defer></script>
   </body>
 </html>

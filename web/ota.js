@@ -1,6 +1,7 @@
 /**
- * ota.js — Điều khiển ESP32 OTA Hub qua Firebase Realtime Database & GitHub Releases.
- * Dùng Fetch API thuần, hỗ trợ polling 2.5s, nhiều ESP32 Master và 3 chế độ OTA.
+ * ota.js — Điều hướng Portal (Home / FPGA / Multi-Kit) và điều khiển
+ * ESP32 ↔ Các Kit Khác (ESP8266, ESP32, Arduino AVR STK500, STM32 AN3155, Self-OTA)
+ * qua Firebase Realtime Database & GitHub Releases.
  */
 
 const DEFAULT_RTDB_URL = "https://esp32-5e620-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -10,85 +11,247 @@ const DEFAULT_GITHUB_REPO = "minhkaiyo/esp-ota-firmware";
 const POLL_INTERVAL_MS = 2500;
 const STORAGE_KEY = "esp32_ota_hub_config_v1";
 
-const $ = (selector) => document.querySelector(selector);
-const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+const KIT_PROFILES = {
+  flash_esp8266: {
+    kit: "esp8266",
+    label: "ESP8266 Target",
+    badgeText: "Hoạt động",
+    badgeClass: "ok",
+    defaultOffset: "0x00000",
+    offsetPlaceholder: "0x00000",
+    offsetRequired: true,
+    isExtension: false,
+    wiringTitle: "Sơ đồ nối dây: ESP32 Master ↔ ESP8266 Target",
+    targetCol: "ESP8266 Target (3.3V)",
+    pins: [
+      ["GPIO17 (TX2)", "→", "RX (UART0 RX)", "Truyền dữ liệu & ROM bootloader (115200 bps)"],
+      ["GPIO16 (RX2)", "←", "TX (UART0 TX)", "Nhận phản hồi sync / flash"],
+      ["GPIO18 (OD)", "→", "RST", "Kéo thấp để reset chip"],
+      ["GPIO19 (OD)", "→", "GPIO0 / D3", "Kéo thấp khi reset để vào UART Flash Mode"],
+      ["GND", "—", "GND", "Mass chung bắt buộc (logic 3.3V trực tiếp)"]
+    ],
+    noteLevel: "info",
+    noteHtml: "<strong>Lưu ý 3.3V:</strong> ESP8266 dùng logic 3.3V tương thích trực tiếp với ESP32. Cấp nguồn 3.3V ổn định tối thiểu 500mA cho ESP8266 khi nạp flash."
+  },
+  flash_esp32: {
+    kit: "esp32",
+    label: "ESP32 Target khác",
+    badgeText: "Hoạt động",
+    badgeClass: "ok",
+    defaultOffset: "0x10000",
+    offsetPlaceholder: "0x10000 (App) hoặc 0x00000 (Merged)",
+    offsetRequired: true,
+    isExtension: false,
+    wiringTitle: "Sơ đồ nối dây: ESP32 Master ↔ ESP32 Target",
+    targetCol: "ESP32 Target (3.3V)",
+    pins: [
+      ["GPIO17 (TX2)", "→", "RX0 / GPIO3", "Truyền dữ liệu & ROM bootloader"],
+      ["GPIO16 (RX2)", "←", "TX0 / GPIO1", "Nhận phản hồi sync / flash"],
+      ["GPIO18 (OD)", "→", "EN", "Kéo thấp để reset ESP32 Target"],
+      ["GPIO19 (OD)", "→", "GPIO0 / BOOT", "Kéo thấp khi nhả EN để vào Download Mode"],
+      ["GND", "—", "GND", "Mass chung bắt buộc"]
+    ],
+    noteLevel: "info",
+    noteHtml: "<strong>Offset ESP32:</strong> Dùng <code>0x10000</code> cho file App <code>.bin</code> thông thường, hoặc <code>0x00000</code> cho bản full merged binary (bootloader + partitions + app)."
+  },
+  flash_arduino_avr: {
+    kit: "arduino_avr",
+    label: "Arduino AVR (Uno / Nano / Mega)",
+    badgeText: "Mở rộng STK500",
+    badgeClass: "ext",
+    defaultOffset: "0x00000",
+    offsetPlaceholder: "0x00000 (Optiboot .hex)",
+    offsetRequired: false,
+    isExtension: true,
+    wiringTitle: "Sơ đồ nối dây: ESP32 Master ↔ Arduino AVR (UART2 + Level Shift)",
+    targetCol: "Arduino Uno / Nano / Mega (5V)",
+    pins: [
+      ["GPIO17 (TX2)", "→", "RX (D0)", "ESP32 3.3V TX có thể kích mức HIGH 5V trực tiếp (hoặc qua 220Ω)"],
+      ["GPIO16 (RX2)", "←", "TX (D1) [Cầu phân áp]", "BẮT BUỘC hạ áp 5V → 3.3V bằng cầu phân áp 1kΩ + 2kΩ"],
+      ["GPIO18 (OD)", "→", "RESET (qua tụ 0.1µF)", "Xung kéo thấp ngắn (~10ms) kích Optiboot bootloader"],
+      ["GND", "—", "GND", "Mass chung bắt buộc giữa ESP32 và Arduino"]
+    ],
+    noteLevel: "warn",
+    noteHtml:
+      "<strong>Cảnh báo chuyển mức áp 5V ↔ 3.3V:</strong> Chân <code>GPIO16 (RX2)</code> của ESP32 chỉ chịu tối đa <strong>3.3V</strong>! " +
+      "Bắt buộc mắc cầu phân áp <strong>1kΩ (từ TX Arduino → GPIO16) + 2kΩ (từ GPIO16 → GND)</strong> để giảm 5V xuống ~3.33V, tránh cháy chân ESP32. " +
+      "Nối <code>GPIO18 → RESET</code> qua tụ <code>0.1µF</code> nếu giữ chân reset lâu. " +
+      "<em>Trạng thái firmware:</em> Lệnh JSON chuẩn vẫn được gửi lên Firebase, nhưng firmware ESP32 cần tích hợp thêm module <strong>STK500 (.hex parser)</strong> ở bản kế tiếp."
+  },
+  flash_stm32: {
+    kit: "stm32",
+    label: "STM32 (UART AN3155)",
+    badgeText: "Mở rộng",
+    badgeClass: "ext",
+    defaultOffset: "0x08000000",
+    offsetPlaceholder: "0x08000000",
+    offsetRequired: false,
+    isExtension: true,
+    wiringTitle: "Sơ đồ nối dây: ESP32 Master ↔ STM32 (UART1 System Bootloader)",
+    targetCol: "STM32 Target (3.3V)",
+    pins: [
+      ["GPIO17 (TX2)", "→", "PA10 (USART1_RX)", "Gửi lệnh & dữ liệu AN3155 (8E1 even parity)"],
+      ["GPIO16 (RX2)", "←", "PA9 (USART1_TX)", "Nhận ACK 0x79 / NACK 0x1F từ ROM bootloader"],
+      ["GPIO18 (OD)", "→", "NRST", "Reset STM32 khi đang giữ BOOT0 = HIGH"],
+      ["GPIO19 (OD)", "→", "BOOT0", "Kéo HIGH (3.3V) khi reset để vào System Memory Bootloader"],
+      ["GND", "—", "GND", "Mass chung bắt buộc (tương thích 3.3V)"]
+    ],
+    noteLevel: "warn",
+    noteHtml:
+      "<strong>Giao thức STM32 AN3155:</strong> UART1 chạy cấu hình <code>8E1</code> (Even Parity), mặc định Flash bắt đầu tại <code>0x08000000</code>. " +
+      "Cần kéo <code>BOOT0 = HIGH</code> trước khi xung <code>NRST = LOW</code> để vào bootloader nội. " +
+      "<em>Trạng thái firmware:</em> Lệnh JSON chuẩn vẫn được gửi lên Firebase để firmware ESP32 mở rộng module <strong>AN3155</strong> xử lý."
+  },
+  flash_self: {
+    kit: "self",
+    label: "ESP32 Master (Self-OTA)",
+    badgeText: "Hoạt động",
+    badgeClass: "ok",
+    defaultOffset: "",
+    offsetPlaceholder: "Self-OTA không cần offset",
+    offsetRequired: false,
+    isExtension: false,
+    wiringTitle: "Self-OTA: Tự cập nhật ESP32 Master (Không cần dây UART2)",
+    targetCol: "Nội bộ ESP32 Master",
+    pins: [
+      ["Wi-Fi / HTTPS", "→", "OTA Partition (ota_0 / ota_1)", "Tải trực tiếp file .bin từ GitHub / HTTPS server"],
+      ["Bootloader", "↔", "Auto-Rollback Guard", "Tự động quay về bản cũ nếu firmware mới lỗi boot"],
+      ["UART2", "—", "Không sử dụng", "Có thể giữ nguyên dây nối tới target khác"]
+    ],
+    noteLevel: "info",
+    noteHtml: "<strong>Self-OTA an toàn:</strong> ESP32 Master ghi vào phân vùng OTA dự phòng và xác nhận thành công sau khi reboot, tự rollback nếu mất kết nối hoặc crash."
+  }
+};
 
-const state = {
+const kits$ = (selector) => document.querySelector(selector);
+const kits$$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+const otaState = {
+  currentHub: "home",
   pollingTimer: null,
   isPolling: false,
+  hasAutoStarted: false,
   action: "flash_esp8266",
   devices: [],
   releasesAssets: [],
   lastStatusKey: ""
 };
 
-const els = {
-  statusDot: $("#statusDot"),
-  statusText: $("#statusText"),
-  statusSubtext: $("#statusSubtext"),
-  pollingPill: $("#pollingPill"),
+const otaEls = {
+  hubLanding: kits$("#hubLanding"),
+  fpgaShell: kits$("#fpgaShell"),
+  kitsShell: kits$("#kitsShell"),
+  hubTargetBtns: kits$$("[data-hub-target]"),
 
-  firebaseForm: $("#firebaseForm"),
-  rtdbUrl: $("#rtdbUrl"),
-  basePath: $("#basePath"),
-  deviceId: $("#deviceId"),
-  authToken: $("#authToken"),
-  connectBtn: $("#connectBtn"),
-  stopPollingBtn: $("#stopPollingBtn"),
-  scanDevicesBtn: $("#scanDevicesBtn"),
-  scanDevicesInlineBtn: $("#scanDevicesInlineBtn"),
-  refreshStatusBtn: $("#refreshStatusBtn"),
-  deviceChipList: $("#deviceChipList"),
-  connectAlert: $("#connectAlert"),
+  statusDot: kits$("#kitsStatusDot"),
+  statusText: kits$("#kitsStatusText"),
+  statusSubtext: kits$("#kitsStatusSubtext"),
+  pollingPill: kits$("#kitsPollingPill"),
 
-  metricState: $("#metricState"),
-  metricMasterFw: $("#metricMasterFw"),
-  metricTargetFw: $("#metricTargetFw"),
-  metricNet: $("#metricNet"),
-  localIpLink: $("#localIpLink"),
+  firebaseForm: kits$("#kitsFirebaseForm"),
+  rtdbUrl: kits$("#kitsRtdbUrl"),
+  basePath: kits$("#kitsBasePath"),
+  deviceId: kits$("#kitsDeviceId"),
+  authToken: kits$("#kitsAuthToken"),
+  connectBtn: kits$("#kitsConnectBtn"),
+  stopPollingBtn: kits$("#kitsStopPollingBtn"),
+  scanDevicesBtn: kits$("#kitsScanDevicesBtn"),
+  scanDevicesInlineBtn: kits$("#kitsScanDevicesInlineBtn"),
+  refreshStatusBtn: kits$("#kitsRefreshStatusBtn"),
+  deviceChipList: kits$("#kitsDeviceChipList"),
+  connectAlert: kits$("#kitsConnectAlert"),
 
-  lastUpdatePill: $("#lastUpdatePill"),
-  progressPercentText: $("#progressPercentText"),
-  progressCmdText: $("#progressCmdText"),
-  progressTrack: $("#progressTrack"),
-  progressBar: $("#progressBar"),
-  progressMessage: $("#progressMessage"),
+  metricState: kits$("#kitsMetricState"),
+  metricMasterFw: kits$("#kitsMetricMasterFw"),
+  metricTargetFw: kits$("#kitsMetricTargetFw"),
+  metricNet: kits$("#kitsMetricNet"),
+  localIpLink: kits$("#kitsLocalIpLink"),
 
-  targetActionPill: $("#targetActionPill"),
-  modeSegments: $$("#ota-flash .segment"),
-  githubRepo: $("#githubRepo"),
-  fetchReleasesBtn: $("#fetchReleasesBtn"),
-  releaseAssetSelect: $("#releaseAssetSelect"),
-  firmwareUrl: $("#firmwareUrl"),
-  firmwareVersion: $("#firmwareVersion"),
-  flashAddress: $("#flashAddress"),
-  quickOffsetBtns: $$("[data-quick-offset]"),
-  sendFlashBtn: $("#sendFlashBtn"),
-  resetTargetBtn: $("#resetTargetBtn"),
-  checkGithubBtn: $("#checkGithubBtn"),
-  flashAlert: $("#flashAlert"),
+  lastUpdatePill: kits$("#kitsLastUpdatePill"),
+  progressPercentText: kits$("#kitsProgressPercentText"),
+  progressCmdText: kits$("#kitsProgressCmdText"),
+  progressTrack: kits$("#kitsProgressTrack"),
+  progressBar: kits$("#kitsProgressBar"),
+  progressMessage: kits$("#kitsProgressMessage"),
 
-  logConsole: $("#logConsole"),
-  clearLogBtn: $("#clearLogBtn"),
-  navItems: $$(".sidebar .nav-item")
+  targetActionPill: kits$("#kitsTargetActionPill"),
+  modeSegments: kits$$("#kits-flash .kit-segment"),
+  githubRepo: kits$("#kitsGithubRepo"),
+  fetchReleasesBtn: kits$("#kitsFetchReleasesBtn"),
+  releaseAssetSelect: kits$("#kitsReleaseAssetSelect"),
+  firmwareUrl: kits$("#kitsFirmwareUrl"),
+  firmwareVersion: kits$("#kitsFirmwareVersion"),
+  flashAddress: kits$("#kitsFlashAddress"),
+  quickOffsetBtns: kits$$("[data-kits-offset]"),
+  sendFlashBtn: kits$("#kitsSendFlashBtn"),
+  resetTargetBtn: kits$("#kitsResetTargetBtn"),
+  checkGithubBtn: kits$("#kitsCheckGithubBtn"),
+  flashAlert: kits$("#kitsFlashAlert"),
+
+  logConsole: kits$("#kitsLogConsole"),
+  clearLogBtn: kits$("#kitsClearLogBtn"),
+  navItems: kits$$("#kitsNavList .nav-item"),
+
+  wiringTitle: kits$("#kitsWiringTitle"),
+  wiringKitBadge: kits$("#kitsWiringKitBadge"),
+  wiringTargetCol: kits$("#kitsWiringTargetCol"),
+  wiringBody: kits$("#kitsWiringBody"),
+  wiringNote: kits$("#kitsWiringNote")
 };
+
+function resolveHubFromHash(rawHash) {
+  const hash = (rawHash || "").toLowerCase();
+  if (hash === "#fpga" || ["#connection", "#devices", "#io", "#storage", "#logic", "#protocol"].includes(hash)) {
+    return "fpga";
+  }
+  if (hash === "#kits" || hash.startsWith("#kits-")) {
+    return "kits";
+  }
+  return "home";
+}
+
+function showHubView(target, updateHash = true) {
+  const normalized = target === "fpga" || target === "kits" ? target : "home";
+  otaState.currentHub = normalized;
+
+  if (otaEls.hubLanding) otaEls.hubLanding.hidden = normalized !== "home";
+  if (otaEls.fpgaShell) otaEls.fpgaShell.hidden = normalized !== "fpga";
+  if (otaEls.kitsShell) otaEls.kitsShell.hidden = normalized !== "kits";
+
+  if (updateHash) {
+    const desiredHash = `#${normalized}`;
+    if (window.location.hash !== desiredHash) {
+      history.replaceState(null, "", desiredHash);
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  if (normalized === "kits" && !otaState.hasAutoStarted) {
+    otaState.hasAutoStarted = true;
+    if (normalizeRtdbUrl(otaEls.rtdbUrl.value)) {
+      startPolling();
+    }
+  }
+}
 
 function nowTime() {
   return new Date().toLocaleTimeString("vi-VN", { hour12: false });
 }
 
 function appendLog(level, message) {
+  if (!otaEls.logConsole) return;
   const line = `[${nowTime()}] [${level}] ${message}`;
-  const existing = els.logConsole.textContent ? els.logConsole.textContent.split("\n") : [];
+  const existing = otaEls.logConsole.textContent ? otaEls.logConsole.textContent.split("\n") : [];
   existing.push(line);
   if (existing.length > 250) {
     existing.splice(0, existing.length - 250);
   }
-  els.logConsole.textContent = existing.join("\n");
-  els.logConsole.scrollTop = els.logConsole.scrollHeight;
+  otaEls.logConsole.textContent = existing.join("\n");
+  otaEls.logConsole.scrollTop = otaEls.logConsole.scrollHeight;
 }
 
 function showAlert(el, type, message) {
+  if (!el) return;
   if (!message) {
     el.className = "ota-alert hidden";
     el.textContent = "";
@@ -108,12 +271,12 @@ function normalizeSegment(raw) {
 
 function getConfig() {
   return {
-    rtdbUrl: normalizeRtdbUrl(els.rtdbUrl.value),
-    basePath: normalizeSegment(els.basePath.value) || DEFAULT_BASE_PATH,
-    deviceId: normalizeSegment(els.deviceId.value) || DEFAULT_DEVICE_ID,
-    authToken: (els.authToken.value || "").trim(),
-    githubRepo: (els.githubRepo.value || "").trim() || DEFAULT_GITHUB_REPO,
-    action: state.action
+    rtdbUrl: normalizeRtdbUrl(otaEls.rtdbUrl.value),
+    basePath: normalizeSegment(otaEls.basePath.value) || DEFAULT_BASE_PATH,
+    deviceId: normalizeSegment(otaEls.deviceId.value) || DEFAULT_DEVICE_ID,
+    authToken: (otaEls.authToken.value || "").trim(),
+    githubRepo: (otaEls.githubRepo.value || "").trim() || DEFAULT_GITHUB_REPO,
+    action: otaState.action
   };
 }
 
@@ -131,14 +294,16 @@ function loadConfig() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const cfg = JSON.parse(raw);
-    if (cfg.rtdbUrl) els.rtdbUrl.value = cfg.rtdbUrl;
-    if (cfg.basePath) els.basePath.value = cfg.basePath;
-    if (cfg.deviceId) els.deviceId.value = cfg.deviceId;
-    if (cfg.authToken) els.authToken.value = cfg.authToken;
-    if (cfg.githubRepo) els.githubRepo.value = cfg.githubRepo;
-    if (cfg.action) setTargetMode(cfg.action, false);
-  } catch (err) {
-    appendLog("WARN", `Dữ liệu localStorage không hợp lệ, dùng cấu hình mặc định.`);
+    if (cfg.rtdbUrl) otaEls.rtdbUrl.value = cfg.rtdbUrl;
+    if (cfg.basePath) otaEls.basePath.value = cfg.basePath;
+    if (cfg.deviceId) otaEls.deviceId.value = cfg.deviceId;
+    if (cfg.authToken) otaEls.authToken.value = cfg.authToken;
+    if (cfg.githubRepo) otaEls.githubRepo.value = cfg.githubRepo;
+    if (cfg.action && KIT_PROFILES[cfg.action]) {
+      setTargetMode(cfg.action, false);
+    }
+  } catch {
+    appendLog("WARN", "Dữ liệu localStorage không hợp lệ, dùng cấu hình mặc định.");
   }
 }
 
@@ -175,14 +340,14 @@ function explainFetchError(err, response, context) {
 }
 
 function updateSidebarStatus(mode, title, subtitle) {
-  els.statusDot.classList.remove("online", "offline");
+  otaEls.statusDot.classList.remove("online", "offline");
   if (mode === "online") {
-    els.statusDot.classList.add("online");
+    otaEls.statusDot.classList.add("online");
   } else if (mode === "offline") {
-    els.statusDot.classList.add("offline");
+    otaEls.statusDot.classList.add("offline");
   }
-  els.statusText.textContent = title;
-  els.statusSubtext.textContent = subtitle;
+  otaEls.statusText.textContent = title;
+  otaEls.statusSubtext.textContent = subtitle;
 }
 
 function formatHeap(bytes) {
@@ -192,7 +357,6 @@ function formatHeap(bytes) {
 
 function formatTimestamp(ts) {
   if (!ts) return "Vừa cập nhật";
-  // Hỗ trợ cả epoch giây (10 số) lẫn mili-giây (13 số) hoặc chuỗi ISO
   if (typeof ts === "number") {
     const ms = ts < 1e12 ? ts * 1000 : ts;
     return new Date(ms).toLocaleTimeString("vi-VN", { hour12: false });
@@ -209,18 +373,18 @@ function renderStatus(data) {
 
   if (!data || typeof data !== "object") {
     updateSidebarStatus("offline", "Chưa có status", `Device: ${cfg.deviceId}`);
-    els.metricState.textContent = "Offline · no data";
-    els.metricMasterFw.textContent = "--";
-    els.metricTargetFw.textContent = "--";
-    els.metricNet.textContent = "--";
-    els.localIpLink.hidden = true;
-    els.lastUpdatePill.textContent = "Chưa có dữ liệu";
-    els.progressPercentText.textContent = "0%";
-    els.progressCmdText.textContent = "cmd_id: --";
-    els.progressBar.style.width = "0%";
-    els.progressBar.className = "ota-progress-bar";
-    els.progressTrack.setAttribute("aria-valuenow", "0");
-    els.progressMessage.textContent = `Chưa thấy node ${cfg.basePath}/${cfg.deviceId}/status trên Firebase.`;
+    otaEls.metricState.textContent = "Offline · no data";
+    otaEls.metricMasterFw.textContent = "--";
+    otaEls.metricTargetFw.textContent = "--";
+    otaEls.metricNet.textContent = "--";
+    otaEls.localIpLink.hidden = true;
+    otaEls.lastUpdatePill.textContent = "Chưa có dữ liệu";
+    otaEls.progressPercentText.textContent = "0%";
+    otaEls.progressCmdText.textContent = "cmd_id: --";
+    otaEls.progressBar.style.width = "0%";
+    otaEls.progressBar.className = "ota-progress-bar";
+    otaEls.progressTrack.setAttribute("aria-valuenow", "0");
+    otaEls.progressMessage.textContent = `Chưa thấy node ${cfg.basePath}/${cfg.deviceId}/status trên Firebase.`;
     return;
   }
 
@@ -234,57 +398,56 @@ function renderStatus(data) {
     `Device: ${cfg.deviceId}`
   );
 
-  els.metricState.textContent = `${statusLabel} · ${rawState}`;
+  otaEls.metricState.textContent = `${statusLabel} · ${rawState}`;
 
   const masterFw = data.esp32_version || data.esp32_ver || data.master_fw || data.esp32_fw || data.fw_version || "--";
-  els.metricMasterFw.textContent = masterFw;
+  otaEls.metricMasterFw.textContent = masterFw;
 
   const targetFw = data.target_version || data.target_ver || data.target_fw || "--";
   const targetChip = data.target_chip || data.chip || "";
-  els.metricTargetFw.textContent = targetChip ? `${targetFw} · ${targetChip}` : targetFw;
+  otaEls.metricTargetFw.textContent = targetChip ? `${targetFw} · ${targetChip}` : targetFw;
 
   const localIp = data.local_ip || data.ip || "";
   const rssi = data.rssi !== undefined && data.rssi !== null ? `${data.rssi} dBm` : "";
   const heap = formatHeap(data.free_heap ?? data.heap);
   const netParts = [localIp || "--", rssi, heap].filter(Boolean);
-  els.metricNet.textContent = netParts.join(" · ");
+  otaEls.metricNet.textContent = netParts.join(" · ");
 
   if (localIp && /^\d{1,3}(\.\d{1,3}){3}$/.test(localIp)) {
-    els.localIpLink.href = `http://${localIp}/`;
-    els.localIpLink.textContent = `Mở http://${localIp}/ ↗`;
-    els.localIpLink.hidden = false;
+    otaEls.localIpLink.href = `http://${localIp}/`;
+    otaEls.localIpLink.textContent = `Mở http://${localIp}/ ↗`;
+    otaEls.localIpLink.hidden = false;
   } else {
-    els.localIpLink.hidden = true;
+    otaEls.localIpLink.hidden = true;
   }
 
   const progress = Math.max(0, Math.min(100, Number(data.progress ?? 0) || 0));
-  els.progressPercentText.textContent = `${progress}%`;
-  els.progressCmdText.textContent = `cmd_id: ${data.cmd_id || "--"}`;
-  els.progressBar.style.width = `${progress}%`;
-  els.progressTrack.setAttribute("aria-valuenow", String(progress));
+  otaEls.progressPercentText.textContent = `${progress}%`;
+  otaEls.progressCmdText.textContent = `cmd_id: ${data.cmd_id || "--"}`;
+  otaEls.progressBar.style.width = `${progress}%`;
+  otaEls.progressTrack.setAttribute("aria-valuenow", String(progress));
 
-  els.progressBar.className = "ota-progress-bar";
+  otaEls.progressBar.className = "ota-progress-bar";
   const lowerState = String(rawState).toLowerCase();
   if (lowerState.includes("error") || lowerState.includes("fail")) {
-    els.progressBar.classList.add("error");
+    otaEls.progressBar.classList.add("error");
   } else if (progress >= 100 || lowerState === "done" || lowerState === "success") {
-    els.progressBar.classList.add("done");
+    otaEls.progressBar.classList.add("done");
   }
 
-  els.progressMessage.textContent = data.message || data.msg || `Trạng thái hiện tại: ${rawState}`;
+  otaEls.progressMessage.textContent = data.message || data.msg || `Trạng thái hiện tại: ${rawState}`;
   const uptimeVal = data.uptime_sec ?? data.uptime_s;
   if (data.updated_at || data.ts || data.timestamp) {
-    els.lastUpdatePill.textContent = `Cập nhật: ${formatTimestamp(data.updated_at || data.ts || data.timestamp)}`;
+    otaEls.lastUpdatePill.textContent = `Cập nhật: ${formatTimestamp(data.updated_at || data.ts || data.timestamp)}`;
   } else if (uptimeVal !== undefined && uptimeVal !== null) {
-    els.lastUpdatePill.textContent = `Uptime: ${uptimeVal}s`;
+    otaEls.lastUpdatePill.textContent = `Uptime: ${uptimeVal}s`;
   } else {
-    els.lastUpdatePill.textContent = "Cập nhật: Vừa cập nhật";
+    otaEls.lastUpdatePill.textContent = "Cập nhật: Vừa cập nhật";
   }
 
-  // Ghi log khi trạng thái hoặc tiến độ thay đổi để tránh spam log mỗi 2.5s
   const summaryKey = `${onlineFlag}|${rawState}|${progress}|${data.cmd_id || ""}|${data.message || ""}`;
-  if (summaryKey !== state.lastStatusKey) {
-    state.lastStatusKey = summaryKey;
+  if (summaryKey !== otaState.lastStatusKey) {
+    otaState.lastStatusKey = summaryKey;
     appendLog("STATUS", `${cfg.deviceId} -> ${statusLabel} / ${rawState} (${progress}%) ${data.message ? "- " + data.message : ""}`);
   }
 }
@@ -295,7 +458,7 @@ async function fetchStatusOnce(manual = false) {
   try {
     url = buildFirebaseUrl(`${cfg.basePath}/${cfg.deviceId}/status`);
   } catch (err) {
-    showAlert(els.connectAlert, "error", err.message);
+    showAlert(otaEls.connectAlert, "error", err.message);
     stopPolling();
     return false;
   }
@@ -304,13 +467,13 @@ async function fetchStatusOnce(manual = false) {
     const res = await fetch(url, { method: "GET", cache: "no-store" });
     if (!res.ok) {
       const msg = explainFetchError(null, res, "Đọc status Firebase");
-      showAlert(els.connectAlert, "error", msg);
+      showAlert(otaEls.connectAlert, "error", msg);
       if (manual) appendLog("ERROR", msg);
       updateSidebarStatus("offline", `Lỗi HTTP ${res.status}`, `Device: ${cfg.deviceId}`);
       return false;
     }
     const data = await res.json();
-    showAlert(els.connectAlert, "", "");
+    showAlert(otaEls.connectAlert, "", "");
     renderStatus(data);
     if (manual) {
       appendLog("INFO", `Đã làm mới trạng thái của ${cfg.deviceId}.`);
@@ -318,7 +481,7 @@ async function fetchStatusOnce(manual = false) {
     return true;
   } catch (err) {
     const msg = explainFetchError(err, null, "Đọc status Firebase");
-    showAlert(els.connectAlert, "error", msg);
+    showAlert(otaEls.connectAlert, "error", msg);
     if (manual) appendLog("ERROR", msg);
     updateSidebarStatus("offline", "Lỗi kết nối", `Device: ${cfg.deviceId}`);
     return false;
@@ -329,27 +492,27 @@ function startPolling() {
   stopPolling(true);
   const cfg = getConfig();
   if (!cfg.rtdbUrl) {
-    showAlert(els.connectAlert, "error", "Vui lòng nhập Firebase RTDB URL hợp lệ.");
+    showAlert(otaEls.connectAlert, "error", "Vui lòng nhập Firebase RTDB URL hợp lệ.");
     return;
   }
   saveConfig();
-  state.isPolling = true;
-  els.pollingPill.textContent = `Đang theo dõi (${POLL_INTERVAL_MS / 1000}s)`;
+  otaState.isPolling = true;
+  otaEls.pollingPill.textContent = `Đang theo dõi (${POLL_INTERVAL_MS / 1000}s)`;
   appendLog("INFO", `Bắt đầu theo dõi ${cfg.basePath}/${cfg.deviceId}/status trên ${cfg.rtdbUrl}`);
 
   fetchStatusOnce(false);
-  state.pollingTimer = setInterval(() => {
+  otaState.pollingTimer = setInterval(() => {
     fetchStatusOnce(false);
   }, POLL_INTERVAL_MS);
 }
 
 function stopPolling(silent = false) {
-  if (state.pollingTimer) {
-    clearInterval(state.pollingTimer);
-    state.pollingTimer = null;
+  if (otaState.pollingTimer) {
+    clearInterval(otaState.pollingTimer);
+    otaState.pollingTimer = null;
   }
-  state.isPolling = false;
-  els.pollingPill.textContent = "Đã tạm dừng";
+  otaState.isPolling = false;
+  otaEls.pollingPill.textContent = "Đã tạm dừng";
   if (!silent) {
     const cfg = getConfig();
     updateSidebarStatus("", "Tạm dừng theo dõi", `Device: ${cfg.deviceId}`);
@@ -359,14 +522,14 @@ function stopPolling(silent = false) {
 
 function renderDeviceChips(deviceIds) {
   const cfg = getConfig();
-  state.devices = deviceIds;
-  els.deviceChipList.innerHTML = "";
+  otaState.devices = deviceIds;
+  otaEls.deviceChipList.innerHTML = "";
 
   if (!deviceIds.length) {
     const empty = document.createElement("span");
     empty.className = "device-chip-empty";
     empty.textContent = `Không tìm thấy thiết bị nào dưới node /${cfg.basePath}.`;
-    els.deviceChipList.appendChild(empty);
+    otaEls.deviceChipList.appendChild(empty);
     return;
   }
 
@@ -376,14 +539,14 @@ function renderDeviceChips(deviceIds) {
     btn.className = `device-chip${id === cfg.deviceId ? " active" : ""}`;
     btn.textContent = id;
     btn.addEventListener("click", () => {
-      els.deviceId.value = id;
-      state.lastStatusKey = "";
+      otaEls.deviceId.value = id;
+      otaState.lastStatusKey = "";
       saveConfig();
-      renderDeviceChips(state.devices);
+      renderDeviceChips(otaState.devices);
       appendLog("INFO", `Chuyển sang thiết bị: ${id}`);
       startPolling();
     });
-    els.deviceChipList.appendChild(btn);
+    otaEls.deviceChipList.appendChild(btn);
   });
 }
 
@@ -393,7 +556,7 @@ async function scanDevices() {
   try {
     url = buildFirebaseUrl(cfg.basePath, { shallow: "true" });
   } catch (err) {
-    showAlert(els.connectAlert, "error", err.message);
+    showAlert(otaEls.connectAlert, "error", err.message);
     return;
   }
 
@@ -402,58 +565,79 @@ async function scanDevices() {
     const res = await fetch(url, { method: "GET", cache: "no-store" });
     if (!res.ok) {
       const msg = explainFetchError(null, res, "Quét thiết bị Firebase");
-      showAlert(els.connectAlert, "error", msg);
+      showAlert(otaEls.connectAlert, "error", msg);
       appendLog("ERROR", msg);
       return;
     }
     const data = await res.json();
     const ids = data && typeof data === "object" ? Object.keys(data).sort() : [];
     renderDeviceChips(ids);
-    showAlert(els.connectAlert, "ok", `Đã phát hiện ${ids.length} thiết bị dưới /${cfg.basePath}.`);
+    showAlert(otaEls.connectAlert, "ok", `Đã phát hiện ${ids.length} thiết bị dưới /${cfg.basePath}.`);
     appendLog("INFO", `Tìm thấy ${ids.length} thiết bị: ${ids.join(", ") || "(trống)"}`);
   } catch (err) {
     const msg = explainFetchError(err, null, "Quét thiết bị Firebase");
-    showAlert(els.connectAlert, "error", msg);
+    showAlert(otaEls.connectAlert, "error", msg);
     appendLog("ERROR", msg);
   }
 }
 
-function setTargetMode(action, updateAddress = true) {
-  state.action = action;
-  els.targetActionPill.textContent = `action: ${action}`;
+function renderWiringGuide(action) {
+  const profile = KIT_PROFILES[action] || KIT_PROFILES.flash_esp8266;
+  otaEls.wiringTitle.textContent = profile.wiringTitle;
+  otaEls.wiringTargetCol.textContent = profile.targetCol;
+  otaEls.wiringKitBadge.textContent = profile.badgeText;
+  otaEls.wiringKitBadge.className = `kit-badge ${profile.badgeClass}`;
 
-  els.modeSegments.forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.action === action);
+  otaEls.wiringBody.innerHTML = profile.pins
+    .map(([src, dir, dst, fn]) => `
+      <tr>
+        <td><code>${src}</code></td>
+        <td>${dir}</td>
+        <td><code>${dst}</code></td>
+        <td>${fn}</td>
+      </tr>
+    `)
+    .join("");
+
+  otaEls.wiringNote.className = `kit-wiring-note ${profile.noteLevel}`;
+  otaEls.wiringNote.innerHTML = profile.noteHtml;
+}
+
+function setTargetMode(action, updateAddress = true) {
+  const safeAction = KIT_PROFILES[action] ? action : "flash_esp8266";
+  const profile = KIT_PROFILES[safeAction];
+  otaState.action = safeAction;
+  otaEls.targetActionPill.textContent = `action: ${safeAction}`;
+
+  otaEls.modeSegments.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.action === safeAction);
   });
 
-  const isSelf = action === "flash_self";
-  els.flashAddress.disabled = isSelf;
-  els.quickOffsetBtns.forEach((btn) => {
+  const isSelf = safeAction === "flash_self";
+  otaEls.flashAddress.disabled = isSelf;
+  otaEls.quickOffsetBtns.forEach((btn) => {
     btn.disabled = isSelf;
   });
 
-  if (isSelf) {
-    els.flashAddress.placeholder = "Self-OTA không cần offset";
-    if (updateAddress) els.flashAddress.value = "";
-  } else {
-    els.flashAddress.placeholder = action === "flash_esp32" ? "0x10000" : "0x00000";
-    if (updateAddress) {
-      els.flashAddress.value = action === "flash_esp32" ? "0x10000" : "0x00000";
-    }
+  otaEls.flashAddress.placeholder = profile.offsetPlaceholder;
+  if (updateAddress) {
+    otaEls.flashAddress.value = profile.defaultOffset;
   }
+
+  renderWiringGuide(safeAction);
 }
 
 async function fetchGithubReleases() {
-  const repo = (els.githubRepo.value || "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
+  const repo = (otaEls.githubRepo.value || "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
   if (!repo || !repo.includes("/")) {
-    showAlert(els.flashAlert, "error", "Tên GitHub Repo phải có dạng owner/repo (vd: minhkaiyo/esp-ota-firmware).");
+    showAlert(otaEls.flashAlert, "error", "Tên GitHub Repo phải có dạng owner/repo (vd: minhkaiyo/esp-ota-firmware).");
     return;
   }
 
   saveConfig();
-  els.fetchReleasesBtn.disabled = true;
-  els.fetchReleasesBtn.textContent = "Đang tải...";
-  showAlert(els.flashAlert, "info", `Đang lấy danh sách Releases từ github.com/${repo}...`);
+  otaEls.fetchReleasesBtn.disabled = true;
+  otaEls.fetchReleasesBtn.textContent = "Đang tải...";
+  showAlert(otaEls.flashAlert, "info", `Đang lấy danh sách Releases từ github.com/${repo}...`);
 
   try {
     const apiUrl = `https://api.github.com/repos/${repo}/releases?per_page=15`;
@@ -464,11 +648,11 @@ async function fetchGithubReleases() {
     if (!res.ok) {
       let msg = explainFetchError(null, res, "GitHub Releases API");
       if (res.status === 403) {
-        msg = "GitHub API bị giới hạn tốc độ (403 Rate Limit). Thử lại sau hoặc dán trực tiếp HTTPS URL .bin.";
+        msg = "GitHub API bị giới hạn tốc độ (403 Rate Limit). Thử lại sau hoặc dán trực tiếp HTTPS URL .bin / .hex.";
       } else if (res.status === 404) {
         msg = `Không tìm thấy repository "${repo}" hoặc repo đang để chế độ Private (404).`;
       }
-      showAlert(els.flashAlert, "error", msg);
+      showAlert(otaEls.flashAlert, "error", msg);
       appendLog("ERROR", msg);
       return;
     }
@@ -480,7 +664,8 @@ async function fetchGithubReleases() {
         const tag = rel.tag_name || rel.name || "untagged";
         const relAssets = Array.isArray(rel.assets) ? rel.assets : [];
         for (const asset of relAssets) {
-          if (asset.name && asset.name.toLowerCase().endsWith(".bin")) {
+          const lower = (asset.name || "").toLowerCase();
+          if (lower.endsWith(".bin") || lower.endsWith(".hex")) {
             assets.push({
               tag,
               name: asset.name,
@@ -492,64 +677,63 @@ async function fetchGithubReleases() {
       }
     }
 
-    state.releasesAssets = assets;
-    els.releaseAssetSelect.innerHTML = "";
+    otaState.releasesAssets = assets;
+    otaEls.releaseAssetSelect.innerHTML = "";
 
     if (!assets.length) {
       const opt = document.createElement("option");
       opt.value = "";
-      opt.textContent = "-- Không tìm thấy file .bin nào trong Releases --";
-      els.releaseAssetSelect.appendChild(opt);
-      showAlert(els.flashAlert, "error", `Repo ${repo} chưa có release đính kèm file .bin.`);
-      appendLog("WARN", `Repo ${repo} không có asset .bin.`);
+      opt.textContent = "-- Không tìm thấy file .bin / .hex nào trong Releases --";
+      otaEls.releaseAssetSelect.appendChild(opt);
+      showAlert(otaEls.flashAlert, "error", `Repo ${repo} chưa có release đính kèm file .bin hoặc .hex.`);
+      appendLog("WARN", `Repo ${repo} không có asset .bin / .hex.`);
       return;
     }
 
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = `-- Chọn 1 trong ${assets.length} file .bin --`;
-    els.releaseAssetSelect.appendChild(placeholder);
+    placeholder.textContent = `-- Chọn 1 trong ${assets.length} file firmware --`;
+    otaEls.releaseAssetSelect.appendChild(placeholder);
 
     assets.forEach((item, idx) => {
       const opt = document.createElement("option");
       opt.value = String(idx);
       opt.textContent = `[${item.tag}] ${item.name} (${item.sizeKb} KB)`;
-      els.releaseAssetSelect.appendChild(opt);
+      otaEls.releaseAssetSelect.appendChild(opt);
     });
 
-    // Tự chọn asset đầu tiên nếu người dùng chưa nhập URL
-    if (!els.firmwareUrl.value.trim()) {
-      els.releaseAssetSelect.value = "0";
+    if (!otaEls.firmwareUrl.value.trim()) {
+      otaEls.releaseAssetSelect.value = "0";
       applySelectedReleaseAsset(0);
     }
 
-    showAlert(els.flashAlert, "ok", `Đã tải ${assets.length} file .bin từ GitHub Releases.`);
-    appendLog("INFO", `GitHub Releases (${repo}): tìm thấy ${assets.length} file .bin.`);
+    showAlert(otaEls.flashAlert, "ok", `Đã tải ${assets.length} file firmware từ GitHub Releases.`);
+    appendLog("INFO", `GitHub Releases (${repo}): tìm thấy ${assets.length} file firmware.`);
   } catch (err) {
     const msg = explainFetchError(err, null, "GitHub Releases API");
-    showAlert(els.flashAlert, "error", msg);
+    showAlert(otaEls.flashAlert, "error", msg);
     appendLog("ERROR", msg);
   } finally {
-    els.fetchReleasesBtn.disabled = false;
-    els.fetchReleasesBtn.textContent = "Tải Releases";
+    otaEls.fetchReleasesBtn.disabled = false;
+    otaEls.fetchReleasesBtn.textContent = "Tải Releases";
   }
 }
 
 function applySelectedReleaseAsset(index) {
-  const asset = state.releasesAssets[index];
+  const asset = otaState.releasesAssets[index];
   if (!asset) return;
-  els.firmwareUrl.value = asset.url;
-  els.firmwareVersion.value = asset.tag;
+  otaEls.firmwareUrl.value = asset.url;
+  otaEls.firmwareVersion.value = asset.tag;
   appendLog("INFO", `Đã chọn firmware [${asset.tag}] ${asset.name} (${asset.sizeKb} KB)`);
 }
 
-async function sendCommandToFirebase(payload, label) {
+async function sendCommandToFirebase(payload, label, extraNote = "") {
   const cfg = getConfig();
   let url;
   try {
     url = buildFirebaseUrl(`${cfg.basePath}/${cfg.deviceId}/command`);
   } catch (err) {
-    showAlert(els.flashAlert, "error", err.message);
+    showAlert(otaEls.flashAlert, "error", err.message);
     return;
   }
 
@@ -563,131 +747,157 @@ async function sendCommandToFirebase(payload, label) {
 
     if (!res.ok) {
       const msg = explainFetchError(null, res, `Gửi lệnh ${label}`);
-      showAlert(els.flashAlert, "error", msg);
+      showAlert(otaEls.flashAlert, "error", msg);
       appendLog("ERROR", msg);
       return;
     }
 
-    showAlert(els.flashAlert, "ok", `Đã gửi lệnh "${label}" (${payload.cmd_id}) lên Firebase thành công.`);
+    const baseOkMsg = `Đã gửi lệnh "${label}" (${payload.cmd_id}) lên Firebase thành công.`;
+    if (extraNote) {
+      showAlert(otaEls.flashAlert, "info", `${baseOkMsg} ${extraNote}`);
+      appendLog("WARN", extraNote);
+    } else {
+      showAlert(otaEls.flashAlert, "ok", baseOkMsg);
+    }
     appendLog("OK", `Firebase đã nhận lệnh ${payload.cmd_id} (${payload.action}).`);
 
-    // Chủ động cập nhật status sau 1 nhịp ngắn
     setTimeout(() => fetchStatusOnce(false), 600);
   } catch (err) {
     const msg = explainFetchError(err, null, `Gửi lệnh ${label}`);
-    showAlert(els.flashAlert, "error", msg);
+    showAlert(otaEls.flashAlert, "error", msg);
     appendLog("ERROR", msg);
   }
 }
 
 function handleFlashCommand() {
-  const url = (els.firmwareUrl.value || "").trim();
-  const version = (els.firmwareVersion.value || "").trim() || "manual";
-  const address = state.action === "flash_self" ? "" : (els.flashAddress.value || "").trim();
+  const url = (otaEls.firmwareUrl.value || "").trim();
+  const version = (otaEls.firmwareVersion.value || "").trim() || "manual";
+  const profile = KIT_PROFILES[otaState.action] || KIT_PROFILES.flash_esp8266;
+  const address = otaState.action === "flash_self" ? "" : (otaEls.flashAddress.value || "").trim();
 
   if (!url) {
-    showAlert(els.flashAlert, "error", "Vui lòng nhập Firmware HTTPS URL hoặc chọn từ GitHub Releases.");
+    showAlert(otaEls.flashAlert, "error", "Vui lòng nhập Firmware HTTPS URL hoặc chọn từ GitHub Releases.");
     return;
   }
   if (!/^https?:\/\//i.test(url)) {
-    showAlert(els.flashAlert, "error", "Firmware URL phải bắt đầu bằng https:// hoặc http://.");
+    showAlert(otaEls.flashAlert, "error", "Firmware URL phải bắt đầu bằng https:// hoặc http://.");
     return;
   }
-  if (state.action !== "flash_self" && !/^0x[0-9a-f]+$/i.test(address)) {
-    showAlert(els.flashAlert, "error", "Flash Offset phải ở dạng hex hợp lệ (ví dụ: 0x00000 hoặc 0x10000).");
+  if (profile.offsetRequired && !/^0x[0-9a-f]+$/i.test(address)) {
+    showAlert(otaEls.flashAlert, "error", "Flash Offset phải ở dạng hex hợp lệ (ví dụ: 0x00000 hoặc 0x10000).");
+    return;
+  }
+  if (!profile.offsetRequired && otaState.action !== "flash_self" && address && !/^0x[0-9a-f]+$/i.test(address)) {
+    showAlert(otaEls.flashAlert, "error", "Flash Offset nếu nhập phải ở dạng hex hợp lệ (ví dụ: 0x00000 hoặc 0x08000000).");
     return;
   }
 
   const payload = {
     cmd_id: `cmd-${Date.now()}`,
-    action: state.action,
+    action: otaState.action,
+    target_kit: profile.kit,
     url,
     version,
     address,
     issued_at: new Date().toISOString()
   };
 
-  sendCommandToFirebase(payload, state.action);
+  let extraNote = "";
+  if (otaState.action === "flash_arduino_avr") {
+    extraNote = "Lưu ý: Firmware ESP32 Master mặc định cần bổ sung module STK500 ở bản kế tiếp để xử lý lệnh flash_arduino_avr (JSON đã gửi chuẩn cho firmware tự phát triển).";
+  } else if (otaState.action === "flash_stm32") {
+    extraNote = "Lưu ý: Firmware ESP32 Master mặc định cần bổ sung module UART AN3155 ở bản kế tiếp để xử lý lệnh flash_stm32 (JSON đã gửi chuẩn cho firmware tự phát triển).";
+  }
+
+  sendCommandToFirebase(payload, otaState.action, extraNote);
 }
 
 function handleSimpleAction(action, label) {
   const payload = {
     cmd_id: `cmd-${Date.now()}`,
     action,
+    target_kit: (KIT_PROFILES[otaState.action] || KIT_PROFILES.flash_esp8266).kit,
     issued_at: new Date().toISOString()
   };
   sendCommandToFirebase(payload, label);
 }
 
 function bindEvents() {
-  els.firebaseForm.addEventListener("submit", (e) => {
+  otaEls.hubTargetBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      showHubView(btn.dataset.hubTarget, true);
+    });
+  });
+
+  window.addEventListener("hashchange", () => {
+    showHubView(resolveHubFromHash(window.location.hash), false);
+  });
+
+  otaEls.firebaseForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    state.lastStatusKey = "";
+    otaState.lastStatusKey = "";
     startPolling();
   });
 
-  els.stopPollingBtn.addEventListener("click", () => stopPolling(false));
-  els.scanDevicesBtn.addEventListener("click", scanDevices);
-  els.scanDevicesInlineBtn.addEventListener("click", scanDevices);
-  els.refreshStatusBtn.addEventListener("click", () => fetchStatusOnce(true));
+  otaEls.stopPollingBtn.addEventListener("click", () => stopPolling(false));
+  otaEls.scanDevicesBtn.addEventListener("click", scanDevices);
+  otaEls.scanDevicesInlineBtn.addEventListener("click", scanDevices);
+  otaEls.refreshStatusBtn.addEventListener("click", () => fetchStatusOnce(true));
 
-  els.modeSegments.forEach((btn) => {
+  otaEls.modeSegments.forEach((btn) => {
     btn.addEventListener("click", () => {
       setTargetMode(btn.dataset.action, true);
       saveConfig();
     });
   });
 
-  els.quickOffsetBtns.forEach((btn) => {
+  otaEls.quickOffsetBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (state.action === "flash_self") return;
-      els.flashAddress.value = btn.dataset.quickOffset;
+      if (otaState.action === "flash_self") return;
+      otaEls.flashAddress.value = btn.dataset.kitsOffset;
     });
   });
 
-  els.fetchReleasesBtn.addEventListener("click", fetchGithubReleases);
+  otaEls.fetchReleasesBtn.addEventListener("click", fetchGithubReleases);
 
-  els.releaseAssetSelect.addEventListener("change", (e) => {
+  otaEls.releaseAssetSelect.addEventListener("change", (e) => {
     const idx = Number(e.target.value);
     if (e.target.value !== "" && !Number.isNaN(idx)) {
       applySelectedReleaseAsset(idx);
     }
   });
 
-  els.sendFlashBtn.addEventListener("click", handleFlashCommand);
-  els.resetTargetBtn.addEventListener("click", () => handleSimpleAction("reset_target", "Reset Target (UART2)"));
-  els.checkGithubBtn.addEventListener("click", () => handleSimpleAction("check_github", "Ép check GitHub Manifest"));
+  otaEls.sendFlashBtn.addEventListener("click", handleFlashCommand);
+  otaEls.resetTargetBtn.addEventListener("click", () => handleSimpleAction("reset_target", "Reset Target (UART2)"));
+  otaEls.checkGithubBtn.addEventListener("click", () => handleSimpleAction("check_github", "Ép check GitHub Manifest"));
 
-  els.clearLogBtn.addEventListener("click", () => {
-    els.logConsole.textContent = "";
+  otaEls.clearLogBtn.addEventListener("click", () => {
+    otaEls.logConsole.textContent = "";
     appendLog("INFO", "Đã xóa nhật ký.");
   });
 
-  els.navItems.forEach((item) => {
+  otaEls.navItems.forEach((item) => {
     item.addEventListener("click", () => {
-      els.navItems.forEach((n) => n.classList.remove("active"));
+      otaEls.navItems.forEach((n) => n.classList.remove("active"));
       item.classList.add("active");
     });
   });
 }
 
-function init() {
-  // Đảm bảo giá trị mặc định khớp firebasePreset.databaseURL
-  if (!els.rtdbUrl.value) els.rtdbUrl.value = DEFAULT_RTDB_URL;
-  if (!els.basePath.value) els.basePath.value = DEFAULT_BASE_PATH;
-  if (!els.deviceId.value) els.deviceId.value = DEFAULT_DEVICE_ID;
-  if (!els.githubRepo.value) els.githubRepo.value = DEFAULT_GITHUB_REPO;
+function initOtaHub() {
+  if (!otaEls.rtdbUrl.value) otaEls.rtdbUrl.value = DEFAULT_RTDB_URL;
+  if (!otaEls.basePath.value) otaEls.basePath.value = DEFAULT_BASE_PATH;
+  if (!otaEls.deviceId.value) otaEls.deviceId.value = DEFAULT_DEVICE_ID;
+  if (!otaEls.githubRepo.value) otaEls.githubRepo.value = DEFAULT_GITHUB_REPO;
 
   loadConfig();
-  setTargetMode(state.action, false);
+  setTargetMode(otaState.action, false);
   bindEvents();
 
-  appendLog("INFO", "Sẵn sàng ESP32 OTA Hub.");
+  appendLog("INFO", "Sẵn sàng ESP32 Multi-Kit Gateway & OTA Hub.");
 
-  // Tự động kết nối ngay khi mở trang nếu đã có RTDB URL
-  if (normalizeRtdbUrl(els.rtdbUrl.value)) {
-    startPolling();
-  }
+  const initialHub = resolveHubFromHash(window.location.hash);
+  showHubView(initialHub, false);
 }
 
-document.addEventListener("DOMContentLoaded", init);
+document.addEventListener("DOMContentLoaded", initOtaHub);

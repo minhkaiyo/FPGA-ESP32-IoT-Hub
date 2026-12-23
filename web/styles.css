@@ -710,13 +710,23 @@ textarea {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.page-switcher.three-way {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.page-switcher.three-way [data-hub-target="home"] {
+  grid-column: 1 / -1;
+}
+
 .page-switch-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 36px;
   padding: 6px 8px;
+  border: 0;
   border-radius: 6px;
+  background: transparent;
   color: #cfd9df;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1002,5 +1012,285 @@ textarea {
   .ota-inline-row {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+/* ==========================================================================
+   Single Portal Landing (#hubLanding) & Multi-Kit Gateway Extensions
+   ========================================================================== */
+
+[hidden] {
+  display: none !important;
+}
+
+.hub-landing {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 36px 24px;
+  background:
+    radial-gradient(circle at 12% 15%, rgba(15, 139, 141, 0.14), transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(255, 191, 70, 0.16), transparent 40%),
+    var(--bg);
+}
+
+.hub-landing-inner {
+  width: min(1080px, 100%);
+  display: grid;
+  gap: 28px;
+}
+
+.hub-hero {
+  padding: 28px 30px;
+  border-radius: 12px;
+  background: #18242b;
+  color: #f5f8fa;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hub-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.hub-logo {
+  width: 54px;
+  height: 54px;
+  font-size: 1.08rem;
+  flex-shrink: 0;
+}
+
+.hub-hero h1 {
+  margin: 2px 0 0;
+  font-size: clamp(1.5rem, 3vw, 2.15rem);
+  letter-spacing: -0.01em;
+}
+
+.hub-hero .eyebrow {
+  color: var(--accent-3);
+}
+
+.hub-subtitle {
+  margin: 0;
+  color: #c5d1d8;
+  font-size: 0.96rem;
+  max-width: 78ch;
+}
+
+.hub-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.hub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hub-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 22px 54px rgba(15, 139, 141, 0.14);
+}
+
+.hub-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hub-card-badge {
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.hub-card h2 {
+  margin: 0;
+  font-size: 1.38rem;
+  color: #18242b;
+}
+
+.hub-card-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.93rem;
+  line-height: 1.55;
+  flex: 1;
+}
+
+.hub-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hub-tag-list span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: #18242b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.hub-card-btn {
+  width: 100%;
+  min-height: 46px;
+  font-size: 0.96rem;
+  margin-top: 4px;
+}
+
+.kit-segmented {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  margin-bottom: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.kit-segment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  min-height: 62px;
+  padding: 10px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.kit-segment:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink);
+}
+
+.kit-segment.active {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(15, 139, 141, 0.14);
+}
+
+.kit-segment-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kit-segment-head strong {
+  font-size: 0.88rem;
+  color: #18242b;
+}
+
+.kit-segment-sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.kit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.kit-badge.ok {
+  background: #ebf8ee;
+  color: #217330;
+  border: 1px solid #bfe6c7;
+}
+
+.kit-badge.ext {
+  background: #fff5e0;
+  color: #9a5b00;
+  border: 1px solid #f7d794;
+}
+
+.kit-badge.info {
+  background: #e5f4f4;
+  color: #0d696b;
+  border: 1px solid #b7e2e3;
+}
+
+.kit-wiring-note {
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  border: 1px solid transparent;
+}
+
+.kit-wiring-note.info {
+  background: #e5f4f4;
+  border-color: #b7e2e3;
+  color: #0d5456;
+}
+
+.kit-wiring-note.warn {
+  background: #fff8e6;
+  border-color: #f7d08a;
+  color: #7c4a03;
+}
+
+.kit-wiring-note code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(24, 36, 43, 0.08);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1200px) {
+  .kit-segmented {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .hub-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hub-hero,
+  .hub-card {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 720px) {
+  .kit-segmented {
+    grid-template-columns: 1fr;
   }
 }

@@ -547,118 +547,233 @@
                 <p class="eyebrow">Realtime Peripheral Control · Firebase RTDB</p>
                 <h3>Điều khiển Servo (D1) &amp; Ngoại vi UART (TX/RX)</h3>
               </div>
-              <span class="pill" id="kitsServoAnglePill">Góc hiện tại: 90°</span>
+              <span class="pill" id="kitsServoAnglePill">Servo 360°: ĐANG DỪNG</span>
+            </div>
+
+            <div class="servo-top-controls">
+              <button class="danger-button" id="kitsServoStopBtn" type="button">
+                ■ DỪNG HẲN SERVO (Cắt xung PWM)
+              </button>
+
+              <div class="servo-mode-bar" role="tablist" aria-label="Chọn loại Servo">
+                <button
+                  class="servo-mode-btn active"
+                  type="button"
+                  data-servo-mode="360"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  Servo 360° (Quay liên tục)
+                </button>
+                <button
+                  class="servo-mode-btn"
+                  type="button"
+                  data-servo-mode="180"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Servo 180° (Định góc)
+                </button>
+              </div>
+
+              <p class="servo-mode-note">
+                Servo 360° điều khiển chiều &amp; tốc độ (0 = quay mạnh nhất, STOP mới đứng im); Servo 180° xoay đúng góc cố định.
+              </p>
             </div>
 
             <div class="panel-grid two-col" style="margin-bottom: 0;">
-              <!-- Cột trái: Bộ điều khiển góc Servo (0° – 180°) -->
+              <!-- Cột trái: Khối điều khiển Servo 360° (mặc định hiện) & Servo 180° (mặc định ẩn) -->
               <div class="servo-control-col">
-                <div class="servo-gauge-wrap">
-                  <svg
-                    class="servo-gauge-svg"
-                    viewBox="0 0 260 155"
-                    role="img"
-                    aria-label="Đồng hồ góc Servo từ 0 đến 180 độ"
-                  >
-                    <defs>
-                      <linearGradient id="servoArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stop-color="#0f8b8d" />
-                        <stop offset="50%" stop-color="#19b5b8" />
-                        <stop offset="100%" stop-color="#ffbf46" />
-                      </linearGradient>
-                    </defs>
+                <!-- Khối điều khiển Servo 360° -->
+                <div id="kitsServo360Box" class="servo-mode-box">
+                  <div class="spin-readout">
+                    <strong id="kitsSpinStatusText" class="spin-status-text is-stop">ĐANG DỪNG</strong>
+                    <span>Chế độ quay liên tục · Chân D1 (GPIO5)</span>
+                  </div>
 
-                    <!-- Cung nền bán nguyệt 0° - 180° -->
-                    <path
-                      d="M 38 128 A 92 92 0 0 1 222 128"
-                      fill="none"
-                      stroke="#d8e0e6"
-                      stroke-width="14"
-                      stroke-linecap="round"
+                  <div class="servo-slider-block">
+                    <div class="servo-slider-labels">
+                      <span>-100% (Trái)</span>
+                      <span>0 (Dừng)</span>
+                      <span>+100% (Phải)</span>
+                    </div>
+                    <input
+                      type="range"
+                      id="kitsSpinSlider"
+                      class="servo-slider spin-slider"
+                      min="-100"
+                      max="100"
+                      value="0"
+                      step="5"
+                      aria-label="Thanh trượt tốc độ và chiều Servo 360 độ"
                     />
+                  </div>
 
-                    <!-- Cung tiến trình góc hiện tại -->
-                    <path
-                      id="kitsServoArcActive"
-                      d="M 38 128 A 92 92 0 0 1 222 128"
-                      fill="none"
-                      stroke="url(#servoArcGrad)"
-                      stroke-width="14"
-                      stroke-linecap="round"
-                      stroke-dasharray="289.03"
-                      stroke-dashoffset="144.51"
-                    />
+                  <div class="servo-spin-presets" role="group" aria-label="Chọn nhanh tốc độ Servo 360 độ">
+                    <button class="secondary-button compact" type="button" data-spin-speed="-100">
+                      ◄◄ Trái tối đa (-100)
+                    </button>
+                    <button class="secondary-button compact" type="button" data-spin-speed="-40">
+                      ◄ Trái vừa (-40)
+                    </button>
+                    <button class="secondary-button compact active spin-stop-chip" type="button" data-spin-speed="0">
+                      ■ DỪNG (0)
+                    </button>
+                    <button class="secondary-button compact" type="button" data-spin-speed="40">
+                      ► Phải vừa (+40)
+                    </button>
+                    <button class="secondary-button compact" type="button" data-spin-speed="100">
+                      ►► Phải tối đa (+100)
+                    </button>
+                  </div>
 
-                    <!-- Vạch chia mốc 0°, 45°, 90°, 135°, 180° -->
-                    <line x1="25" y1="128" x2="36" y2="128" stroke="#61717d" stroke-width="2" />
-                    <line x1="56" y1="54" x2="64" y2="62" stroke="#61717d" stroke-width="2" />
-                    <line x1="130" y1="23" x2="130" y2="34" stroke="#61717d" stroke-width="2" />
-                    <line x1="204" y1="54" x2="196" y2="62" stroke="#61717d" stroke-width="2" />
-                    <line x1="235" y1="128" x2="224" y2="128" stroke="#61717d" stroke-width="2" />
-
-                    <!-- Nhãn góc -->
-                    <text x="38" y="149" text-anchor="middle" class="servo-tick-label">0°</text>
-                    <text x="130" y="17" text-anchor="middle" class="servo-tick-label">90°</text>
-                    <text x="222" y="149" text-anchor="middle" class="servo-tick-label">180°</text>
-
-                    <!-- Kim xoay mượt quanh tâm (130, 128) -->
-                    <g id="kitsServoNeedle" class="servo-needle">
-                      <polygon points="126.5,128 130,44 133.5,128" fill="#f25f5c" />
-                      <circle cx="130" cy="128" r="9" fill="#18242b" stroke="#ffffff" stroke-width="2.5" />
-                    </g>
-                  </svg>
-
-                  <div class="servo-angle-readout">
-                    <strong id="kitsServoReadout">90°</strong>
-                    <span>Góc Servo · Chân D1 (GPIO5)</span>
+                  <div class="ota-subbox servo-pulse-box" style="margin-bottom: 0;">
+                    <p class="ota-subbox-title">Nhích từng nhịp rồi tự dừng (Pulse)</p>
+                    <div class="servo-pulse-row">
+                      <label class="servo-pulse-field">
+                        <span>Thời gian (ms)</span>
+                        <input
+                          type="number"
+                          id="kitsPulseMs"
+                          value="250"
+                          min="50"
+                          max="3000"
+                          step="10"
+                          aria-label="Thời gian nhích theo mili-giây"
+                        />
+                      </label>
+                      <label class="servo-pulse-field">
+                        <span>Tốc độ (%)</span>
+                        <input
+                          type="number"
+                          id="kitsPulseSpeed"
+                          value="50"
+                          min="15"
+                          max="100"
+                          step="5"
+                          aria-label="Tốc độ nhích theo phần trăm"
+                        />
+                      </label>
+                    </div>
+                    <div class="servo-pulse-actions">
+                      <button class="secondary-button" id="kitsPulseLeftBtn" type="button">
+                        ↺ Nhích Trái
+                      </button>
+                      <button class="secondary-button" id="kitsPulseRightBtn" type="button">
+                        ↻ Nhích Phải
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                <div class="servo-slider-block">
-                  <div class="servo-slider-labels">
-                    <span>0°</span>
-                    <span>Kéo chỉnh góc Servo (0° – 180°)</span>
-                    <span>180°</span>
+                <!-- Khối điều khiển Servo 180° (mặc định hidden) -->
+                <div id="kitsServo180Box" class="servo-mode-box" hidden>
+                  <div class="servo-gauge-wrap">
+                    <svg
+                      class="servo-gauge-svg"
+                      viewBox="0 0 260 155"
+                      role="img"
+                      aria-label="Đồng hồ góc Servo từ 0 đến 180 độ"
+                    >
+                      <defs>
+                        <linearGradient id="servoArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#0f8b8d" />
+                          <stop offset="50%" stop-color="#19b5b8" />
+                          <stop offset="100%" stop-color="#ffbf46" />
+                        </linearGradient>
+                      </defs>
+
+                      <!-- Cung nền bán nguyệt 0° - 180° -->
+                      <path
+                        d="M 38 128 A 92 92 0 0 1 222 128"
+                        fill="none"
+                        stroke="#d8e0e6"
+                        stroke-width="14"
+                        stroke-linecap="round"
+                      />
+
+                      <!-- Cung tiến trình góc hiện tại -->
+                      <path
+                        id="kitsServoArcActive"
+                        d="M 38 128 A 92 92 0 0 1 222 128"
+                        fill="none"
+                        stroke="url(#servoArcGrad)"
+                        stroke-width="14"
+                        stroke-linecap="round"
+                        stroke-dasharray="289.03"
+                        stroke-dashoffset="144.51"
+                      />
+
+                      <!-- Vạch chia mốc 0°, 45°, 90°, 135°, 180° -->
+                      <line x1="25" y1="128" x2="36" y2="128" stroke="#61717d" stroke-width="2" />
+                      <line x1="56" y1="54" x2="64" y2="62" stroke="#61717d" stroke-width="2" />
+                      <line x1="130" y1="23" x2="130" y2="34" stroke="#61717d" stroke-width="2" />
+                      <line x1="204" y1="54" x2="196" y2="62" stroke="#61717d" stroke-width="2" />
+                      <line x1="235" y1="128" x2="224" y2="128" stroke="#61717d" stroke-width="2" />
+
+                      <!-- Nhãn góc -->
+                      <text x="38" y="149" text-anchor="middle" class="servo-tick-label">0°</text>
+                      <text x="130" y="17" text-anchor="middle" class="servo-tick-label">90°</text>
+                      <text x="222" y="149" text-anchor="middle" class="servo-tick-label">180°</text>
+
+                      <!-- Kim xoay mượt quanh tâm (130, 128) -->
+                      <g id="kitsServoNeedle" class="servo-needle">
+                        <polygon points="126.5,128 130,44 133.5,128" fill="#f25f5c" />
+                        <circle cx="130" cy="128" r="9" fill="#18242b" stroke="#ffffff" stroke-width="2.5" />
+                      </g>
+                    </svg>
+
+                    <div class="servo-angle-readout">
+                      <strong id="kitsServoReadout">90°</strong>
+                      <span>Góc Servo · Chân D1 (GPIO5)</span>
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    id="kitsServoSlider"
-                    class="servo-slider"
-                    min="0"
-                    max="180"
-                    value="90"
-                    step="1"
-                    aria-label="Thanh kéo chỉnh góc Servo"
-                  />
-                </div>
 
-                <div class="servo-preset-row" role="group" aria-label="Chọn nhanh góc Servo">
-                  <button class="secondary-button compact" type="button" data-servo-angle="0">0°</button>
-                  <button class="secondary-button compact" type="button" data-servo-angle="45">45°</button>
-                  <button class="secondary-button compact active" type="button" data-servo-angle="90">90°</button>
-                  <button class="secondary-button compact" type="button" data-servo-angle="135">135°</button>
-                  <button class="secondary-button compact" type="button" data-servo-angle="180">180°</button>
-                </div>
+                  <div class="servo-slider-block">
+                    <div class="servo-slider-labels">
+                      <span>0°</span>
+                      <span>Kéo chỉnh góc Servo (0° – 180°)</span>
+                      <span>180°</span>
+                    </div>
+                    <input
+                      type="range"
+                      id="kitsServoSlider"
+                      class="servo-slider"
+                      min="0"
+                      max="180"
+                      value="90"
+                      step="1"
+                      aria-label="Thanh kéo chỉnh góc Servo"
+                    />
+                  </div>
 
-                <div class="servo-toggle-row">
-                  <button class="secondary-button servo-toggle-btn" id="kitsSweepBtn" type="button" aria-pressed="false">
+                  <div class="servo-preset-row" role="group" aria-label="Chọn nhanh góc Servo">
+                    <button class="secondary-button compact" type="button" data-servo-angle="0">0°</button>
+                    <button class="secondary-button compact" type="button" data-servo-angle="45">45°</button>
+                    <button class="secondary-button compact active" type="button" data-servo-angle="90">90°</button>
+                    <button class="secondary-button compact" type="button" data-servo-angle="135">135°</button>
+                    <button class="secondary-button compact" type="button" data-servo-angle="180">180°</button>
+                  </div>
+
+                  <button class="secondary-button servo-toggle-btn full" id="kitsSweepBtn" type="button" aria-pressed="false">
                     Bật Quét tự động (Sweep 0°↔180°)
-                  </button>
-                  <button class="secondary-button servo-toggle-btn" id="kitsLedD8Btn" type="button" aria-pressed="false">
-                    Bật LED D8 (GPIO15)
                   </button>
                 </div>
               </div>
 
-              <!-- Cột phải: Gửi lệnh UART tùy biến & Hướng dẫn đấu dây Servo -->
+              <!-- Cột phải (dùng chung cho cả 2 chế độ): LED D8, UART Raw, Phản hồi Target & Đấu dây -->
               <div class="servo-uart-col">
+                <button class="secondary-button servo-toggle-btn full" id="kitsLedD8Btn" type="button" aria-pressed="false">
+                  Bật LED D8 (GPIO15)
+                </button>
+
                 <div class="ota-subbox" style="margin-bottom: 0;">
                   <p class="ota-subbox-title">Gửi lệnh UART tùy biến (ESP8266 / Arduino / STM32)</p>
                   <div class="ota-inline-row" style="margin-bottom: 12px;">
                     <input
                       id="kitsRawUartInput"
                       type="text"
-                      placeholder="VD: SERVO:120 hoặc PING"
+                      placeholder="VD: SPIN:40, PULSE:50:250, SERVO:120 hoặc STOP"
                       autocomplete="off"
                       aria-label="Lệnh UART tùy biến"
                     />
@@ -674,7 +789,7 @@
                 </div>
 
                 <div class="servo-wire-box">
-                  <p class="servo-wire-title">Lưu ý phần cứng đấu dây Servo (SG90 / MG90S)</p>
+                  <p class="servo-wire-title">Lưu ý phần cứng đấu dây Servo (SG90 / MG90S / 360°)</p>
                   <ul>
                     <li><strong>Dây Vàng / Cam (Signal)</strong> → chân <code>D1</code> (<code>GPIO5</code>) của ESP8266.</li>
                     <li><strong>Dây Đỏ (VCC)</strong> → nguồn <code>5V</code> / <code>VIN</code> (<strong>KHÔNG</strong> nối chân <code>3.3V</code> để tránh sụt áp reset ESP).</li>

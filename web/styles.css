@@ -1299,6 +1299,180 @@ textarea {
    Servo Gauge (D1) & UART Peripheral Control (#kits-control)
    ========================================================================== */
 
+.servo-top-controls {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.danger-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid #b42318;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #e03131 0%, #c92a2a 100%);
+  color: #ffffff;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 6px 16px rgba(217, 45, 32, 0.28);
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.danger-button:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 8px 20px rgba(217, 45, 32, 0.36);
+}
+
+.danger-button:active {
+  transform: translateY(1px);
+}
+
+.servo-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.servo-mode-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 800;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.servo-mode-btn:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.servo-mode-btn.active {
+  background: var(--surface);
+  color: #0d696b;
+  border-color: var(--accent);
+  box-shadow: 0 2px 6px rgba(15, 139, 141, 0.14);
+}
+
+.servo-mode-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.servo-mode-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.spin-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffffff 0%, var(--surface-2) 100%);
+  text-align: center;
+}
+
+.spin-status-text {
+  font-size: 1.95rem;
+  line-height: 1.15;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #18242b;
+}
+
+.spin-status-text.is-stop {
+  color: var(--bad);
+}
+
+.spin-status-text.is-left {
+  color: #0d696b;
+}
+
+.spin-status-text.is-right {
+  color: #b45309;
+}
+
+.spin-readout span {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.spin-slider {
+  background: linear-gradient(90deg, #c8ebeb 0%, #f1f5f8 50%, #ffe8b3 100%);
+}
+
+.servo-spin-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.servo-spin-presets .secondary-button {
+  min-height: 40px;
+  padding: 6px 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.servo-spin-presets .secondary-button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.servo-spin-presets .spin-stop-chip.active {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #ffffff;
+}
+
+.servo-pulse-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.servo-pulse-field {
+  display: grid;
+  gap: 5px;
+}
+
+.servo-pulse-field span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.servo-pulse-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.servo-pulse-actions .secondary-button {
+  font-weight: 800;
+}
+
 .servo-control-col,
 .servo-uart-col {
   display: flex;
@@ -1501,7 +1675,18 @@ textarea {
 }
 
 @media (max-width: 720px) {
-  .servo-toggle-row {
+  .servo-toggle-row,
+  .servo-mode-bar,
+  .servo-pulse-row,
+  .servo-pulse-actions {
     grid-template-columns: 1fr;
+  }
+
+  .servo-spin-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .servo-spin-presets .spin-stop-chip {
+    grid-column: 1 / -1;
   }
 }

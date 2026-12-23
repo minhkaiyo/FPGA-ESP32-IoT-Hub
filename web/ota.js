@@ -136,6 +136,11 @@ const otaState = {
   devices: [],
   releasesAssets: [],
   lastStatusKey: "",
+  servoMode: "360",
+  spinSpeed: 0,
+  spinPendingSend: false,
+  spinDebounceTimer: null,
+  lastSentSpin: null,
   servoAngle: 90,
   sweepActive: false,
   ledD8Active: false,
@@ -184,6 +189,17 @@ const otaEls = {
   progressMessage: kits$("#kitsProgressMessage"),
 
   servoAnglePill: kits$("#kitsServoAnglePill"),
+  servoStopBtn: kits$("#kitsServoStopBtn"),
+  servoModeBtns: kits$$("[data-servo-mode]"),
+  servo360Box: kits$("#kitsServo360Box"),
+  servo180Box: kits$("#kitsServo180Box"),
+  spinStatusText: kits$("#kitsSpinStatusText"),
+  spinSlider: kits$("#kitsSpinSlider"),
+  spinPresetBtns: kits$$("[data-spin-speed]"),
+  pulseMs: kits$("#kitsPulseMs"),
+  pulseSpeed: kits$("#kitsPulseSpeed"),
+  pulseLeftBtn: kits$("#kitsPulseLeftBtn"),
+  pulseRightBtn: kits$("#kitsPulseRightBtn"),
   servoArcActive: kits$("#kitsServoArcActive"),
   servoNeedle: kits$("#kitsServoNeedle"),
   servoReadout: kits$("#kitsServoReadout"),
@@ -867,6 +883,57 @@ function handleFlashCommand() {
   sendCommandToFirebase(payload, otaState.action, extraNote);
 }
 
+function formatSpinLabel(speed) {
+  if (speed === 0) return "ĐANG DỪNG";
+  if (speed < 0) return `Quay Trái ${speed}%`;
+  return `Quay Phải +${speed}%`;
+}
+
+function updateServoModePill() {
+  if (!otaEls.servoAnglePill) return;
+  if (otaState.servoMode === "360") {
+    otaEls.servoAnglePill.textContent = `Servo 360°: ${formatSpinLabel(otaState.spinSpeed)}`;
+  } else {
+    otaEls.servoAnglePill.textContent = `Góc hiện tại: ${otaState.servoAngle}°`;
+  }
+}
+
+function setServoMode(mode) {
+  const normalized = mode === "180" ? "180" : "360";
+  otaState.servoMode = normalized;
+
+  if (otaEls.servo360Box) otaEls.servo360Box.hidden = normalized !== "360";
+  if (otaEls.servo180Box) otaEls.servo180Box.hidden = normalized !== "180";
+
+  otaEls.servoModeBtns.forEach((btn) => {
+    const isActive = btn.dataset.servoMode === normalized;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
+  });
+
+  updateServoModePill();
+}
+
+function updateSpinUI(speed, syncSlider = true) {
+  const clamped = Math.max(-100, Math.min(100, Math.round(Number(speed) || 0)));
+  otaState.spinSpeed = clamped;
+
+  if (syncSlider && otaEls.spinSlider) {
+    otaEls.spinSlider.value = String(clamped);
+  }
+  if (otaEls.spinStatusText) {
+    otaEls.spinStatusText.textContent = formatSpinLabel(clamped);
+    otaEls.spinStatusText.classList.toggle("is-stop", clamped === 0);
+    otaEls.spinStatusText.classList.toggle("is-left", clamped < 0);
+    otaEls.spinStatusText.classList.toggle("is-right", clamped > 0);
+  }
+  otaEls.spinPresetBtns.forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.dataset.spinSpeed) === clamped);
+  });
+
+  updateServoModePill();
+}
+
 function updateServoGaugeUI(angle, syncSlider = true) {
   const clamped = Math.max(0, Math.min(180, Math.round(Number(angle) || 0)));
   otaState.servoAngle = clamped;
@@ -877,9 +944,7 @@ function updateServoGaugeUI(angle, syncSlider = true) {
   if (otaEls.servoReadout) {
     otaEls.servoReadout.textContent = `${clamped}°`;
   }
-  if (otaEls.servoAnglePill) {
-    otaEls.servoAnglePill.textContent = `Góc hiện tại: ${clamped}°`;
-  }
+  updateServoModePill();
   if (otaEls.servoNeedle) {
     const rotationDeg = clamped - 90;
     otaEls.servoNeedle.style.transform = `rotate(${rotationDeg}deg)`;
@@ -958,6 +1023,43 @@ function dispatchServoAngle(angle) {
   otaState.servoPendingSend = false;
   otaState.lastSentServo = clamped;
   sendControlCommand({ servo: clamped }, `Servo ${clamped}°`);
+}
+
+function dispatchSpinSpeed(speed) {
+  const clamped = Math.max(-100, Math.min(100, Math.round(Number(speed) || 0)));
+  otaState.spinPendingSend = false;
+  otaState.lastSentSpin = clamped;
+  const rawCmd = clamped === 0 ? "STOP" : `SPIN:${clamped}`;
+  const label = clamped === 0 ? "Dừng Servo 360° (STOP)" : `Servo 360° (${rawCmd})`;
+  sendControlCommand({ raw_cmd: rawCmd }, label);
+}
+
+function handleServoStopAll() {
+  clearTimeout(otaState.servoDebounceTimer);
+  clearTimeout(otaState.spinDebounceTimer);
+  otaState.servoPendingSend = false;
+  otaState.spinPendingSend = false;
+  otaState.isDraggingServo = false;
+  otaState.lastSentSpin = 0;
+  otaState.sweepActive = false;
+  updateControlTogglesUI();
+  updateSpinUI(0, true);
+  sendControlCommand({ raw_cmd: "STOP" }, "DỪNG HẲN SERVO (STOP)");
+}
+
+function handleServoPulse(dir) {
+  const rawMs = Number(otaEls.pulseMs?.value);
+  const rawSpeed = Number(otaEls.pulseSpeed?.value);
+  const ms = Math.max(50, Math.min(3000, Math.round(Number.isFinite(rawMs) && rawMs > 0 ? rawMs : 250)));
+  const speed = Math.max(15, Math.min(100, Math.round(Number.isFinite(rawSpeed) && rawSpeed > 0 ? rawSpeed : 50)));
+
+  if (otaEls.pulseMs) otaEls.pulseMs.value = String(ms);
+  if (otaEls.pulseSpeed) otaEls.pulseSpeed.value = String(speed);
+
+  const signedSpeed = (dir < 0 ? -1 : 1) * speed;
+  const rawCmd = `PULSE:${signedSpeed}:${ms}`;
+  const dirLabel = dir < 0 ? "Nhích Trái" : "Nhích Phải";
+  sendControlCommand({ raw_cmd: rawCmd }, `${dirLabel} (${rawCmd})`);
 }
 
 function handleRawUartSend() {
@@ -1041,6 +1143,54 @@ function bindEvents() {
       item.classList.add("active");
     });
   });
+
+  if (otaEls.servoStopBtn) {
+    otaEls.servoStopBtn.addEventListener("click", handleServoStopAll);
+  }
+
+  otaEls.servoModeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setServoMode(btn.dataset.servoMode);
+    });
+  });
+
+  if (otaEls.spinSlider) {
+    otaEls.spinSlider.addEventListener("input", (e) => {
+      const speed = Number(e.target.value);
+      updateSpinUI(speed, false);
+      otaState.spinPendingSend = true;
+      clearTimeout(otaState.spinDebounceTimer);
+      otaState.spinDebounceTimer = setTimeout(() => {
+        dispatchSpinSpeed(speed);
+      }, SERVO_DEBOUNCE_MS);
+    });
+
+    otaEls.spinSlider.addEventListener("change", (e) => {
+      const speed = Number(e.target.value);
+      updateSpinUI(speed, false);
+      if (otaState.spinPendingSend || otaState.lastSentSpin !== speed) {
+        clearTimeout(otaState.spinDebounceTimer);
+        dispatchSpinSpeed(speed);
+      }
+    });
+  }
+
+  otaEls.spinPresetBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const speed = Number(btn.dataset.spinSpeed);
+      clearTimeout(otaState.spinDebounceTimer);
+      updateSpinUI(speed, true);
+      dispatchSpinSpeed(speed);
+    });
+  });
+
+  if (otaEls.pulseLeftBtn) {
+    otaEls.pulseLeftBtn.addEventListener("click", () => handleServoPulse(-1));
+  }
+
+  if (otaEls.pulseRightBtn) {
+    otaEls.pulseRightBtn.addEventListener("click", () => handleServoPulse(1));
+  }
 
   if (otaEls.servoSlider) {
     const markDragging = () => {
@@ -1133,6 +1283,8 @@ function initOtaHub() {
 
   loadConfig();
   setTargetMode(otaState.action, false);
+  setServoMode("360");
+  updateSpinUI(0, true);
   updateServoGaugeUI(otaState.servoAngle, true);
   updateControlTogglesUI();
   bindEvents();

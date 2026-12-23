@@ -550,6 +550,41 @@
               <span class="pill" id="kitsServoAnglePill">Servo 360°: ĐANG DỪNG</span>
             </div>
 
+            <div class="local-mode-banner" aria-label="Chế độ đường truyền điều khiển">
+              <div class="local-mode-header">
+                <strong class="local-mode-title">Đường truyền điều khiển:</strong>
+                <div class="local-mode-badges">
+                  <span class="local-mode-chip is-cloud">
+                    <strong>Cloud (Firebase):</strong> Điều khiển từ xa mọi nơi qua 4G (~1s).
+                  </span>
+                  <span class="local-mode-chip is-local">
+                    <strong>Local Điện thoại (~15ms, không qua Firebase):</strong> Khi điện thoại đang phát Wi-Fi cho ESP32, mở thẳng giao diện Local tích hợp sẵn trên ESP32 (<code>http://&lt;IP&gt;/</code>) — độ trễ cực thấp, hỗ trợ Giữ-để-quay, tắt 4G vẫn chạy mượt!
+                  </span>
+                </div>
+              </div>
+
+              <div class="local-mode-actions">
+                <label class="local-ip-field" for="kitsLocalIpInput">
+                  <span>IP ESP32 Local</span>
+                  <input
+                    id="kitsLocalIpInput"
+                    type="text"
+                    inputmode="decimal"
+                    value="10.52.153.214"
+                    placeholder="10.52.153.214"
+                    autocomplete="off"
+                  />
+                </label>
+                <button class="primary-button local-direct-btn" id="kitsOpenLocalDirectBtn" type="button">
+                  ⚡ Mở Mode Local Điện Thoại (http://10.52.153.214/)
+                </button>
+              </div>
+
+              <p class="local-mode-note">
+                <em>Trình duyệt di động chặn gọi HTTP từ trang HTTPS (Mixed Content), nên bấm nút mở thẳng <code>http://&lt;IP&gt;/</code> là mượt và ổn định nhất.</em>
+              </p>
+            </div>
+
             <div class="servo-top-controls">
               <button class="danger-button" id="kitsServoStopBtn" type="button">
                 ■ DỪNG HẲN SERVO (Cắt xung PWM)

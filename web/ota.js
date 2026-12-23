@@ -11,6 +11,8 @@ const DEFAULT_GITHUB_REPO = "minhkaiyo/esp-ota-firmware";
 const POLL_INTERVAL_MS = 1500;
 const SERVO_DEBOUNCE_MS = 250;
 const STORAGE_KEY = "esp32_ota_hub_config_v1";
+const LOCAL_IP_STORAGE_KEY = "esp32_ota_hub_local_ip_v1";
+const DEFAULT_LOCAL_IP = "10.52.153.214";
 
 const KIT_PROFILES = {
   flash_esp8266: {
@@ -189,6 +191,8 @@ const otaEls = {
   progressMessage: kits$("#kitsProgressMessage"),
 
   servoAnglePill: kits$("#kitsServoAnglePill"),
+  localIpInput: kits$("#kitsLocalIpInput"),
+  openLocalDirectBtn: kits$("#kitsOpenLocalDirectBtn"),
   servoStopBtn: kits$("#kitsServoStopBtn"),
   servoModeBtns: kits$$("[data-servo-mode]"),
   servo360Box: kits$("#kitsServo360Box"),
@@ -327,6 +331,56 @@ function saveConfig() {
   }
 }
 
+function normalizeLocalIp(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .trim();
+  return cleaned || DEFAULT_LOCAL_IP;
+}
+
+function saveLocalIp(ip) {
+  try {
+    localStorage.setItem(LOCAL_IP_STORAGE_KEY, ip);
+  } catch (err) {
+    appendLog("WARN", `Không thể lưu IP local vào localStorage: ${err.message}`);
+  }
+}
+
+function updateLocalModeUI(rawIp, syncInput = true) {
+  const ip = normalizeLocalIp(rawIp);
+  if (syncInput && otaEls.localIpInput && document.activeElement !== otaEls.localIpInput) {
+    otaEls.localIpInput.value = ip;
+  }
+  if (otaEls.openLocalDirectBtn) {
+    otaEls.openLocalDirectBtn.textContent = `⚡ Mở Mode Local (http://${ip}/)`;
+  }
+  return ip;
+}
+
+function loadLocalIp() {
+  let saved = "";
+  try {
+    saved = localStorage.getItem(LOCAL_IP_STORAGE_KEY) || "";
+  } catch {
+    saved = "";
+  }
+  const initialIp = normalizeLocalIp(saved || otaEls.localIpInput?.value || DEFAULT_LOCAL_IP);
+  updateLocalModeUI(initialIp, true);
+}
+
+function handleOpenLocalDirect() {
+  const ip = updateLocalModeUI(otaEls.localIpInput?.value || DEFAULT_LOCAL_IP, true);
+  saveLocalIp(ip);
+  const targetUrl = `http://${ip}/`;
+  appendLog("INFO", `Mở Mode Local trực tiếp: ${targetUrl}`);
+  const opened = window.open(targetUrl, "_blank", "noopener");
+  if (!opened) {
+    window.location.href = targetUrl;
+  }
+}
+
 function loadConfig() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -458,6 +512,8 @@ function renderStatus(data) {
     otaEls.localIpLink.href = `http://${localIp}/`;
     otaEls.localIpLink.textContent = `Mở http://${localIp}/ ↗`;
     otaEls.localIpLink.hidden = false;
+    updateLocalModeUI(localIp, true);
+    saveLocalIp(localIp);
   } else {
     otaEls.localIpLink.hidden = true;
   }
@@ -1144,6 +1200,32 @@ function bindEvents() {
     });
   });
 
+  if (otaEls.localIpInput) {
+    otaEls.localIpInput.addEventListener("input", () => {
+      const raw = otaEls.localIpInput.value.trim();
+      if (raw) {
+        const cleaned = raw.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").trim();
+        if (cleaned) {
+          saveLocalIp(cleaned);
+          updateLocalModeUI(cleaned, false);
+        }
+      } else if (otaEls.openLocalDirectBtn) {
+        otaEls.openLocalDirectBtn.textContent = `⚡ Mở Mode Local (http://${DEFAULT_LOCAL_IP}/)`;
+      }
+    });
+
+    otaEls.localIpInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleOpenLocalDirect();
+      }
+    });
+  }
+
+  if (otaEls.openLocalDirectBtn) {
+    otaEls.openLocalDirectBtn.addEventListener("click", handleOpenLocalDirect);
+  }
+
   if (otaEls.servoStopBtn) {
     otaEls.servoStopBtn.addEventListener("click", handleServoStopAll);
   }
@@ -1282,6 +1364,7 @@ function initOtaHub() {
   if (!otaEls.githubRepo.value) otaEls.githubRepo.value = DEFAULT_GITHUB_REPO;
 
   loadConfig();
+  loadLocalIp();
   setTargetMode(otaState.action, false);
   setServoMode("360");
   updateSpinUI(0, true);

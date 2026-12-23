@@ -1299,6 +1299,134 @@ textarea {
    Servo Gauge (D1) & UART Peripheral Control (#kits-control)
    ========================================================================== */
 
+.local-mode-banner {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(15, 139, 141, 0.08) 0%, rgba(255, 191, 70, 0.09) 100%);
+  box-shadow: 0 4px 14px rgba(15, 139, 141, 0.08);
+}
+
+.local-mode-header {
+  display: grid;
+  gap: 8px;
+}
+
+.local-mode-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #18242b;
+}
+
+.local-mode-badges {
+  display: grid;
+  gap: 6px;
+}
+
+.local-mode-chip {
+  display: block;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+.local-mode-chip.is-local {
+  border-color: rgba(15, 139, 141, 0.4);
+  background: #f0fafa;
+}
+
+.local-mode-chip code,
+.local-mode-note code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(24, 36, 43, 0.08);
+  color: #18242b;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.79rem;
+  font-weight: 700;
+}
+
+.local-mode-actions {
+  display: grid;
+  grid-template-columns: minmax(170px, 230px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.local-ip-field {
+  display: grid;
+  gap: 4px;
+}
+
+.local-ip-field span {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.local-ip-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.local-ip-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(15, 139, 141, 0.16);
+}
+
+.local-direct-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(15, 139, 141, 0.24);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.local-direct-btn:hover {
+  filter: brightness(1.06);
+}
+
+.local-direct-btn:active {
+  transform: translateY(1px);
+}
+
+.local-mode-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .local-mode-banner {
+    padding: 12px;
+  }
+
+  .local-mode-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
 .servo-top-controls {
   display: grid;
   gap: 12px;

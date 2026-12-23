@@ -8,7 +8,8 @@ const DEFAULT_RTDB_URL = "https://esp32-5e620-default-rtdb.asia-southeast1.fireb
 const DEFAULT_BASE_PATH = "ota_hub";
 const DEFAULT_DEVICE_ID = "esp32-hub-01";
 const DEFAULT_GITHUB_REPO = "minhkaiyo/esp-ota-firmware";
-const POLL_INTERVAL_MS = 2500;
+const POLL_INTERVAL_MS = 1500;
+const SERVO_DEBOUNCE_MS = 250;
 const STORAGE_KEY = "esp32_ota_hub_config_v1";
 
 const KIT_PROFILES = {
@@ -134,7 +135,15 @@ const otaState = {
   action: "flash_esp8266",
   devices: [],
   releasesAssets: [],
-  lastStatusKey: ""
+  lastStatusKey: "",
+  servoAngle: 90,
+  sweepActive: false,
+  ledD8Active: false,
+  isDraggingServo: false,
+  servoPendingSend: false,
+  servoDebounceTimer: null,
+  lastSentServo: null,
+  lastUartReply: ""
 };
 
 const otaEls = {
@@ -173,6 +182,19 @@ const otaEls = {
   progressTrack: kits$("#kitsProgressTrack"),
   progressBar: kits$("#kitsProgressBar"),
   progressMessage: kits$("#kitsProgressMessage"),
+
+  servoAnglePill: kits$("#kitsServoAnglePill"),
+  servoArcActive: kits$("#kitsServoArcActive"),
+  servoNeedle: kits$("#kitsServoNeedle"),
+  servoReadout: kits$("#kitsServoReadout"),
+  servoSlider: kits$("#kitsServoSlider"),
+  servoPresetBtns: kits$$("[data-servo-angle]"),
+  sweepBtn: kits$("#kitsSweepBtn"),
+  ledD8Btn: kits$("#kitsLedD8Btn"),
+  rawUartInput: kits$("#kitsRawUartInput"),
+  sendRawUartBtn: kits$("#kitsSendRawUartBtn"),
+  uartReply: kits$("#kitsUartReply"),
+  controlAlert: kits$("#kitsControlAlert"),
 
   targetActionPill: kits$("#kitsTargetActionPill"),
   modeSegments: kits$$("#kits-flash .kit-segment"),
@@ -385,6 +407,9 @@ function renderStatus(data) {
     otaEls.progressBar.className = "ota-progress-bar";
     otaEls.progressTrack.setAttribute("aria-valuenow", "0");
     otaEls.progressMessage.textContent = `Chưa thấy node ${cfg.basePath}/${cfg.deviceId}/status trên Firebase.`;
+    if (otaEls.uartReply) {
+      otaEls.uartReply.textContent = "Chưa có phản hồi UART từ Target...";
+    }
     return;
   }
 
@@ -450,6 +475,36 @@ function renderStatus(data) {
     otaState.lastStatusKey = summaryKey;
     appendLog("STATUS", `${cfg.deviceId} -> ${statusLabel} / ${rawState} (${progress}%) ${data.message ? "- " + data.message : ""}`);
   }
+
+  if (otaEls.uartReply) {
+    if (data.uart_reply !== undefined && data.uart_reply !== null && String(data.uart_reply).trim() !== "") {
+      const replyStr = String(data.uart_reply);
+      otaEls.uartReply.textContent = replyStr;
+      if (replyStr !== otaState.lastUartReply) {
+        otaState.lastUartReply = replyStr;
+        appendLog("UART", `Target phản hồi: ${replyStr}`);
+      }
+    }
+  }
+
+  const remoteServo = data.servo ?? data.servo_angle;
+  if (
+    remoteServo !== undefined &&
+    remoteServo !== null &&
+    !Number.isNaN(Number(remoteServo)) &&
+    !otaState.isDraggingServo &&
+    !otaState.servoPendingSend
+  ) {
+    updateServoGaugeUI(Number(remoteServo), true);
+  }
+
+  if (data.sweep !== undefined && data.sweep !== null) {
+    otaState.sweepActive = Boolean(Number(data.sweep));
+  }
+  if (data.led_d8 !== undefined && data.led_d8 !== null) {
+    otaState.ledD8Active = Boolean(Number(data.led_d8));
+  }
+  updateControlTogglesUI();
 }
 
 async function fetchStatusOnce(manual = false) {
@@ -812,6 +867,110 @@ function handleFlashCommand() {
   sendCommandToFirebase(payload, otaState.action, extraNote);
 }
 
+function updateServoGaugeUI(angle, syncSlider = true) {
+  const clamped = Math.max(0, Math.min(180, Math.round(Number(angle) || 0)));
+  otaState.servoAngle = clamped;
+
+  if (syncSlider && otaEls.servoSlider) {
+    otaEls.servoSlider.value = String(clamped);
+  }
+  if (otaEls.servoReadout) {
+    otaEls.servoReadout.textContent = `${clamped}°`;
+  }
+  if (otaEls.servoAnglePill) {
+    otaEls.servoAnglePill.textContent = `Góc hiện tại: ${clamped}°`;
+  }
+  if (otaEls.servoNeedle) {
+    const rotationDeg = clamped - 90;
+    otaEls.servoNeedle.style.transform = `rotate(${rotationDeg}deg)`;
+  }
+  if (otaEls.servoArcActive) {
+    const arcLen = 289.03;
+    const offset = arcLen * (1 - clamped / 180);
+    otaEls.servoArcActive.style.strokeDashoffset = offset.toFixed(2);
+  }
+  otaEls.servoPresetBtns.forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.dataset.servoAngle) === clamped);
+  });
+}
+
+function updateControlTogglesUI() {
+  if (otaEls.sweepBtn) {
+    otaEls.sweepBtn.classList.toggle("is-on", otaState.sweepActive);
+    otaEls.sweepBtn.setAttribute("aria-pressed", String(otaState.sweepActive));
+    otaEls.sweepBtn.textContent = otaState.sweepActive
+      ? "Tắt Quét tự động (Sweep: ĐANG BẬT)"
+      : "Bật Quét tự động (Sweep 0°↔180°)";
+  }
+  if (otaEls.ledD8Btn) {
+    otaEls.ledD8Btn.classList.toggle("is-on", otaState.ledD8Active);
+    otaEls.ledD8Btn.setAttribute("aria-pressed", String(otaState.ledD8Active));
+    otaEls.ledD8Btn.textContent = otaState.ledD8Active
+      ? "Tắt LED D8 (GPIO15: ĐANG BẬT)"
+      : "Bật LED D8 (GPIO15)";
+  }
+}
+
+async function sendControlCommand(payload, label = "Điều khiển") {
+  const cfg = getConfig();
+  let url;
+  try {
+    url = buildFirebaseUrl(`${cfg.basePath}/${cfg.deviceId}/control`);
+  } catch (err) {
+    showAlert(otaEls.controlAlert, "error", err.message);
+    return false;
+  }
+
+  const body = {
+    cmd_id: `ctrl-${Date.now()}`,
+    ...payload
+  };
+
+  appendLog("TX", `Gửi control (${label}) tới ${cfg.deviceId}: ${JSON.stringify(body)}`);
+  try {
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const msg = explainFetchError(null, res, `Gửi lệnh ${label}`);
+      showAlert(otaEls.controlAlert, "error", msg);
+      appendLog("ERROR", msg);
+      return false;
+    }
+
+    showAlert(otaEls.controlAlert, "ok", `Đã gửi "${label}" (${body.cmd_id}) lên Firebase control.json.`);
+    appendLog("OK", `Firebase control.json đã nhận (${body.cmd_id}).`);
+    setTimeout(() => fetchStatusOnce(false), 450);
+    return true;
+  } catch (err) {
+    const msg = explainFetchError(err, null, `Gửi lệnh ${label}`);
+    showAlert(otaEls.controlAlert, "error", msg);
+    appendLog("ERROR", msg);
+    return false;
+  }
+}
+
+function dispatchServoAngle(angle) {
+  const clamped = Math.max(0, Math.min(180, Math.round(Number(angle) || 0)));
+  otaState.servoPendingSend = false;
+  otaState.lastSentServo = clamped;
+  sendControlCommand({ servo: clamped }, `Servo ${clamped}°`);
+}
+
+function handleRawUartSend() {
+  if (!otaEls.rawUartInput) return;
+  const cmd = otaEls.rawUartInput.value.trim();
+  if (!cmd) {
+    showAlert(otaEls.controlAlert, "error", "Vui lòng nhập lệnh UART trước khi gửi.");
+    otaEls.rawUartInput.focus();
+    return;
+  }
+  sendControlCommand({ raw_cmd: cmd }, `UART "${cmd}"`);
+}
+
 function handleSimpleAction(action, label) {
   const payload = {
     cmd_id: `cmd-${Date.now()}`,
@@ -882,6 +1041,88 @@ function bindEvents() {
       item.classList.add("active");
     });
   });
+
+  if (otaEls.servoSlider) {
+    const markDragging = () => {
+      otaState.isDraggingServo = true;
+    };
+    const clearDragging = () => {
+      otaState.isDraggingServo = false;
+    };
+
+    otaEls.servoSlider.addEventListener("pointerdown", markDragging);
+    otaEls.servoSlider.addEventListener("mousedown", markDragging);
+    otaEls.servoSlider.addEventListener("touchstart", markDragging, { passive: true });
+    otaEls.servoSlider.addEventListener("pointerup", clearDragging);
+    otaEls.servoSlider.addEventListener("mouseup", clearDragging);
+    otaEls.servoSlider.addEventListener("touchend", clearDragging);
+    otaEls.servoSlider.addEventListener("pointercancel", clearDragging);
+
+    otaEls.servoSlider.addEventListener("input", (e) => {
+      const angle = Number(e.target.value);
+      updateServoGaugeUI(angle, false);
+      otaState.servoPendingSend = true;
+      clearTimeout(otaState.servoDebounceTimer);
+      otaState.servoDebounceTimer = setTimeout(() => {
+        dispatchServoAngle(angle);
+      }, SERVO_DEBOUNCE_MS);
+    });
+
+    otaEls.servoSlider.addEventListener("change", (e) => {
+      otaState.isDraggingServo = false;
+      const angle = Number(e.target.value);
+      updateServoGaugeUI(angle, false);
+      if (otaState.servoPendingSend || otaState.lastSentServo !== angle) {
+        clearTimeout(otaState.servoDebounceTimer);
+        dispatchServoAngle(angle);
+      }
+    });
+  }
+
+  otaEls.servoPresetBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const angle = Number(btn.dataset.servoAngle);
+      otaState.isDraggingServo = false;
+      clearTimeout(otaState.servoDebounceTimer);
+      updateServoGaugeUI(angle, true);
+      dispatchServoAngle(angle);
+    });
+  });
+
+  if (otaEls.sweepBtn) {
+    otaEls.sweepBtn.addEventListener("click", () => {
+      otaState.sweepActive = !otaState.sweepActive;
+      updateControlTogglesUI();
+      sendControlCommand(
+        { sweep: otaState.sweepActive ? 1 : 0 },
+        otaState.sweepActive ? "Bật Sweep 0°↔180°" : "Tắt Sweep"
+      );
+    });
+  }
+
+  if (otaEls.ledD8Btn) {
+    otaEls.ledD8Btn.addEventListener("click", () => {
+      otaState.ledD8Active = !otaState.ledD8Active;
+      updateControlTogglesUI();
+      sendControlCommand(
+        { led_d8: otaState.ledD8Active ? 1 : 0 },
+        otaState.ledD8Active ? "Bật LED D8" : "Tắt LED D8"
+      );
+    });
+  }
+
+  if (otaEls.sendRawUartBtn) {
+    otaEls.sendRawUartBtn.addEventListener("click", handleRawUartSend);
+  }
+
+  if (otaEls.rawUartInput) {
+    otaEls.rawUartInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleRawUartSend();
+      }
+    });
+  }
 }
 
 function initOtaHub() {
@@ -892,6 +1133,8 @@ function initOtaHub() {
 
   loadConfig();
   setTargetMode(otaState.action, false);
+  updateServoGaugeUI(otaState.servoAngle, true);
+  updateControlTogglesUI();
   bindEvents();
 
   appendLog("INFO", "Sẵn sàng ESP32 Multi-Kit Gateway & OTA Hub.");

@@ -1294,3 +1294,214 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Servo Gauge (D1) & UART Peripheral Control (#kits-control)
+   ========================================================================== */
+
+.servo-control-col,
+.servo-uart-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.servo-gauge-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffffff 0%, var(--surface-2) 100%);
+}
+
+.servo-gauge-svg {
+  width: min(290px, 100%);
+  height: auto;
+  overflow: visible;
+}
+
+.servo-tick-label {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.servo-needle {
+  transform-box: view-box;
+  transform-origin: 130px 128px;
+  transform: rotate(0deg);
+  transition: transform 0.08s linear;
+  will-change: transform;
+}
+
+.servo-angle-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2px;
+  text-align: center;
+}
+
+.servo-angle-readout strong {
+  font-size: 2.25rem;
+  line-height: 1.05;
+  font-weight: 800;
+  color: #18242b;
+  font-variant-numeric: tabular-nums;
+}
+
+.servo-angle-readout span {
+  margin-top: 3px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.servo-slider-block {
+  display: grid;
+  gap: 6px;
+}
+
+.servo-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.servo-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  min-height: 14px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #dff3f3 0%, #c8ebeb 100%);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.servo-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 139, 141, 0.4);
+  cursor: grab;
+  transition: transform 0.12s ease;
+}
+
+.servo-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.1);
+}
+
+.servo-slider::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 139, 141, 0.4);
+  cursor: grab;
+}
+
+.servo-preset-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.servo-preset-row .secondary-button {
+  padding: 0 6px;
+  font-weight: 800;
+}
+
+.servo-preset-row .secondary-button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.servo-toggle-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.servo-toggle-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+}
+
+.servo-toggle-btn.is-on {
+  background: #ebf8ee;
+  border-color: var(--ok);
+  color: #217330;
+  box-shadow: 0 0 0 3px rgba(47, 158, 68, 0.15);
+}
+
+.uart-reply-box {
+  min-height: 64px;
+  max-height: 130px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #11191e;
+  color: #7ee787;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.servo-wire-box {
+  padding: 14px 16px;
+  border-radius: 9px;
+  background: #fff8e6;
+  border: 1px solid #f7d08a;
+  color: #6b3f00;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.servo-wire-title {
+  margin: 0 0 8px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #5c3400;
+}
+
+.servo-wire-box ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.servo-wire-box code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(24, 36, 43, 0.09);
+  color: #18242b;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .servo-toggle-row {
+    grid-template-columns: 1fr;
+  }
+}

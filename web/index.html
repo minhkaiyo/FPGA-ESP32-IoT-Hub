@@ -366,6 +366,7 @@
           <nav class="nav-list" id="kitsNavList">
             <a href="#kits-connect" class="nav-item active">Kết nối Firebase</a>
             <a href="#kits-status" class="nav-item">Trạng thái &amp; Tiến độ</a>
+            <a href="#kits-control" class="nav-item">Điều khiển Servo &amp; UART</a>
             <a href="#kits-flash" class="nav-item">Chọn Kit &amp; Nạp OTA</a>
             <a href="#kits-wiring" class="nav-item">Nhật ký &amp; Sơ đồ dây</a>
           </nav>
@@ -537,6 +538,153 @@
                 Đang chờ bản tin status từ ESP32 Master trên Firebase...
               </p>
             </article>
+          </section>
+
+          <!-- Section 2.5: Điều khiển Servo (D1) & Ngoại vi UART (TX/RX) -->
+          <section id="kits-control" class="panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Realtime Peripheral Control · Firebase RTDB</p>
+                <h3>Điều khiển Servo (D1) &amp; Ngoại vi UART (TX/RX)</h3>
+              </div>
+              <span class="pill" id="kitsServoAnglePill">Góc hiện tại: 90°</span>
+            </div>
+
+            <div class="panel-grid two-col" style="margin-bottom: 0;">
+              <!-- Cột trái: Bộ điều khiển góc Servo (0° – 180°) -->
+              <div class="servo-control-col">
+                <div class="servo-gauge-wrap">
+                  <svg
+                    class="servo-gauge-svg"
+                    viewBox="0 0 260 155"
+                    role="img"
+                    aria-label="Đồng hồ góc Servo từ 0 đến 180 độ"
+                  >
+                    <defs>
+                      <linearGradient id="servoArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#0f8b8d" />
+                        <stop offset="50%" stop-color="#19b5b8" />
+                        <stop offset="100%" stop-color="#ffbf46" />
+                      </linearGradient>
+                    </defs>
+
+                    <!-- Cung nền bán nguyệt 0° - 180° -->
+                    <path
+                      d="M 38 128 A 92 92 0 0 1 222 128"
+                      fill="none"
+                      stroke="#d8e0e6"
+                      stroke-width="14"
+                      stroke-linecap="round"
+                    />
+
+                    <!-- Cung tiến trình góc hiện tại -->
+                    <path
+                      id="kitsServoArcActive"
+                      d="M 38 128 A 92 92 0 0 1 222 128"
+                      fill="none"
+                      stroke="url(#servoArcGrad)"
+                      stroke-width="14"
+                      stroke-linecap="round"
+                      stroke-dasharray="289.03"
+                      stroke-dashoffset="144.51"
+                    />
+
+                    <!-- Vạch chia mốc 0°, 45°, 90°, 135°, 180° -->
+                    <line x1="25" y1="128" x2="36" y2="128" stroke="#61717d" stroke-width="2" />
+                    <line x1="56" y1="54" x2="64" y2="62" stroke="#61717d" stroke-width="2" />
+                    <line x1="130" y1="23" x2="130" y2="34" stroke="#61717d" stroke-width="2" />
+                    <line x1="204" y1="54" x2="196" y2="62" stroke="#61717d" stroke-width="2" />
+                    <line x1="235" y1="128" x2="224" y2="128" stroke="#61717d" stroke-width="2" />
+
+                    <!-- Nhãn góc -->
+                    <text x="38" y="149" text-anchor="middle" class="servo-tick-label">0°</text>
+                    <text x="130" y="17" text-anchor="middle" class="servo-tick-label">90°</text>
+                    <text x="222" y="149" text-anchor="middle" class="servo-tick-label">180°</text>
+
+                    <!-- Kim xoay mượt quanh tâm (130, 128) -->
+                    <g id="kitsServoNeedle" class="servo-needle">
+                      <polygon points="126.5,128 130,44 133.5,128" fill="#f25f5c" />
+                      <circle cx="130" cy="128" r="9" fill="#18242b" stroke="#ffffff" stroke-width="2.5" />
+                    </g>
+                  </svg>
+
+                  <div class="servo-angle-readout">
+                    <strong id="kitsServoReadout">90°</strong>
+                    <span>Góc Servo · Chân D1 (GPIO5)</span>
+                  </div>
+                </div>
+
+                <div class="servo-slider-block">
+                  <div class="servo-slider-labels">
+                    <span>0°</span>
+                    <span>Kéo chỉnh góc Servo (0° – 180°)</span>
+                    <span>180°</span>
+                  </div>
+                  <input
+                    type="range"
+                    id="kitsServoSlider"
+                    class="servo-slider"
+                    min="0"
+                    max="180"
+                    value="90"
+                    step="1"
+                    aria-label="Thanh kéo chỉnh góc Servo"
+                  />
+                </div>
+
+                <div class="servo-preset-row" role="group" aria-label="Chọn nhanh góc Servo">
+                  <button class="secondary-button compact" type="button" data-servo-angle="0">0°</button>
+                  <button class="secondary-button compact" type="button" data-servo-angle="45">45°</button>
+                  <button class="secondary-button compact active" type="button" data-servo-angle="90">90°</button>
+                  <button class="secondary-button compact" type="button" data-servo-angle="135">135°</button>
+                  <button class="secondary-button compact" type="button" data-servo-angle="180">180°</button>
+                </div>
+
+                <div class="servo-toggle-row">
+                  <button class="secondary-button servo-toggle-btn" id="kitsSweepBtn" type="button" aria-pressed="false">
+                    Bật Quét tự động (Sweep 0°↔180°)
+                  </button>
+                  <button class="secondary-button servo-toggle-btn" id="kitsLedD8Btn" type="button" aria-pressed="false">
+                    Bật LED D8 (GPIO15)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Cột phải: Gửi lệnh UART tùy biến & Hướng dẫn đấu dây Servo -->
+              <div class="servo-uart-col">
+                <div class="ota-subbox" style="margin-bottom: 0;">
+                  <p class="ota-subbox-title">Gửi lệnh UART tùy biến (ESP8266 / Arduino / STM32)</p>
+                  <div class="ota-inline-row" style="margin-bottom: 12px;">
+                    <input
+                      id="kitsRawUartInput"
+                      type="text"
+                      placeholder="VD: SERVO:120 hoặc PING"
+                      autocomplete="off"
+                      aria-label="Lệnh UART tùy biến"
+                    />
+                    <button class="primary-button" id="kitsSendRawUartBtn" type="button">
+                      Gửi lệnh UART
+                    </button>
+                  </div>
+
+                  <p class="ota-subbox-title" style="margin-bottom: 6px;">Phản hồi gần nhất từ Target (status.uart_reply)</p>
+                  <div class="uart-reply-box" id="kitsUartReply" aria-live="polite">
+                    Chưa có phản hồi UART từ Target...
+                  </div>
+                </div>
+
+                <div class="servo-wire-box">
+                  <p class="servo-wire-title">Lưu ý phần cứng đấu dây Servo (SG90 / MG90S)</p>
+                  <ul>
+                    <li><strong>Dây Vàng / Cam (Signal)</strong> → chân <code>D1</code> (<code>GPIO5</code>) của ESP8266.</li>
+                    <li><strong>Dây Đỏ (VCC)</strong> → nguồn <code>5V</code> / <code>VIN</code> (<strong>KHÔNG</strong> nối chân <code>3.3V</code> để tránh sụt áp reset ESP).</li>
+                    <li><strong>Dây Nâu / Đen (GND)</strong> → <code>GND</code> chung với ESP8266 &amp; ESP32.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="ota-alert hidden" id="kitsControlAlert" role="status"></div>
           </section>
 
           <!-- Section 3: Chọn Kit Target & Nạp Firmware qua Firebase -->
